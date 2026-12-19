@@ -626,35 +626,51 @@ public class GameSessionTests {
     }
 
     [Fact]
-    public void ANewGarden_RefillsThePowerUps() {
+    public void ANewGarden_DoesntRefillTheShed() {
         var session = GameWithOneWormLeft();
 
-        session.GoToLevel(2);
+        Solve(session);
+        session.TryAdvance();
+        Assert.Equal(new PowerUpSupply(0, 1, 0), session.PowerUps);
 
-        Assert.Equal(PowerUpSupply.Starting, session.PowerUps);
+        session.GoToLevel(5);
+        Assert.Equal(new PowerUpSupply(0, 1, 0), session.PowerUps);
     }
 
     [Fact]
-    public void TryAgain_RefillsThePowerUps() {
+    public void TryAgain_DoesntRefillTheShed() {
         var session = GameWithOneWormLeft();
         Lose(session);
 
         session.TryRestart();
 
-        Assert.Equal(PowerUpSupply.Starting, session.PowerUps);
+        Assert.Equal(new PowerUpSupply(0, 1, 0), session.PowerUps);
     }
 
     [Fact]
-    public void AnExtraGarden_HasItsOwnPowerUps_AndTheLevelsWait() {
+    public void AnExtraGarden_UsesTheSameShed() {
         var session = GameWithOneWormLeft();
 
         session.PlayExtraGarden(ExtraGarden());
-        Assert.Equal(PowerUpSupply.Starting, session.PowerUps);
-        Assert.Equal(1, session.ToSave().PowerUps?.Worm); // Saving keeps the level's supply.
+        Assert.Equal(1, session.PowerUps.Worm);
+
+        Assert.NotNull(session.UseWorm());
+        session.ApplyHint();
+        Assert.Equal(0, session.ToSave().PowerUps?.Worm); // The level's save keeps the shed as it is now.
 
         Solve(session);
         session.TryAdvance();
-        Assert.Equal(1, session.PowerUps.Worm);
+        Assert.Equal(0, session.PowerUps.Worm);
+    }
+
+    [Fact]
+    public void StartingOver_GivesTheShedANewPlayerHas() {
+        var session = GameWithOneWormLeft();
+
+        session.StartOver(GardenLevels.ForLevel(1));
+
+        Assert.Equal(1, session.Level);
+        Assert.Equal(PowerUpSupply.Starting, session.PowerUps);
     }
 
     #region Worm helper
@@ -669,10 +685,10 @@ public class GameSessionTests {
     [Fact]
     public void UseWorm_WithNoneLeft_GivesNothing() {
         var session = NewGame();
-        session.UseWorm();
-        session.ApplyHint();
-        session.UseWorm();
-        session.ApplyHint();
+        for (int i = 0; i < PowerUpSupply.Starting.Worm; i++) {
+            session.UseWorm();
+            session.ApplyHint();
+        }
 
         Assert.Null(session.UseWorm());
         Assert.Equal(0, session.PowerUps.Worm);

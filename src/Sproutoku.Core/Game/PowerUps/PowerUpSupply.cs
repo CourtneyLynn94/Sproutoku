@@ -21,13 +21,19 @@ public enum PowerUp {
 }
 
 /// <summary>
-/// How many of each power-up are left for the current garden.
+/// The tool shed: how many of each power-up the player has. It's the one true count, carried through every garden:
+/// a new garden and Try again don't refill it, only rewards do.
 /// </summary>
 public sealed record PowerUpSupply(int Seedling, int Worm, int Water) {
     /// <summary>
-    /// What every garden starts with until the tool shed exists: two of each power-up.
+    /// The most the shed holds of each power-up, so expert players can't hoard.
     /// </summary>
-    public static PowerUpSupply Starting { get; } = new(Seedling: 2, Worm: 2, Water: 2);
+    public const int Max = 5;
+
+    /// <summary>
+    /// What a new player's shed holds, and what Reset all progress puts back: three of each.
+    /// </summary>
+    public static PowerUpSupply Starting { get; } = new(Seedling: 3, Worm: 3, Water: 3);
 
     public int this[PowerUp powerUp] => powerUp switch {
         PowerUp.Seedling => Seedling,
@@ -54,8 +60,8 @@ public sealed record PowerUpSupply(int Seedling, int Worm, int Water) {
     }
 
     /// <summary>
-    /// False for a supply that can't happen in play, such as a corrupted save with negative counts.
+    /// False for a shed that can't happen in play, such as a corrupted save with negative counts or more than the most it holds.
     /// </summary>
     public static bool IsValid(PowerUpSupply? supply) =>
-        supply is { Seedling: >= 0, Worm: >= 0, Water: >= 0 };
+        supply is { Seedling: >= 0 and <= Max, Worm: >= 0 and <= Max, Water: >= 0 and <= Max };
 }

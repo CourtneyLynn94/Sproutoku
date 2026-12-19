@@ -2,8 +2,9 @@ namespace Sproutoku.Core.Tests.Game.PowerUps;
 
 public class PowerUpSupplyTests {
     [Fact]
-    public void EveryGarden_StartsWithTwoWorms_AndNoSeedlingsOrWater() {
-        Assert.Equal(new PowerUpSupply(Seedling: 2, Worm: 2, Water: 2), PowerUpSupply.Starting);
+    public void ANewPlayersShed_HoldsThreeOfEach_AndAtMostFive() {
+        Assert.Equal(5, PowerUpSupply.Max);
+        Assert.Equal(new PowerUpSupply(Seedling: 3, Worm: 3, Water: 3), PowerUpSupply.Starting);
     }
 
     [Fact]
@@ -34,10 +35,12 @@ public class PowerUpSupplyTests {
     }
 
     [Fact]
-    public void ASupply_IsValid_OnlyWithNoNegativeCounts() {
+    public void AShed_IsValid_OnlyWithCountsFromNoneToTheMost() {
         Assert.True(PowerUpSupply.IsValid(PowerUpSupply.Starting));
         Assert.True(PowerUpSupply.IsValid(new PowerUpSupply(0, 0, 0)));
+        Assert.True(PowerUpSupply.IsValid(new PowerUpSupply(PowerUpSupply.Max, PowerUpSupply.Max, PowerUpSupply.Max)));
         Assert.False(PowerUpSupply.IsValid(new PowerUpSupply(0, -1, 0)));
+        Assert.False(PowerUpSupply.IsValid(new PowerUpSupply(0, 0, PowerUpSupply.Max + 1)));
         Assert.False(PowerUpSupply.IsValid(null));
     }
 }

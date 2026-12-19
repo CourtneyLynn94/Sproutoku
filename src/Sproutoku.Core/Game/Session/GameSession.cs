@@ -24,9 +24,6 @@ public sealed class GameSession {
     // The level's board, set aside while an extra garden is played. Null when playing the level itself.
     private Board? _levelBoard;
 
-    // The level's power-ups, set aside with its board while an extra garden is played.
-    private PowerUpSupply? _levelPowerUps;
-
     private GameSession(LevelGarden levelGarden, Board board, PowerUpSupply powerUps, DoubleTapDetector doubleTap) {
         LevelGarden = levelGarden;
         Board = board;
@@ -55,7 +52,7 @@ public sealed class GameSession {
     public Board Board { get; private set; }
 
     /// <summary>
-    /// The power-ups left for this garden. A new garden and a fresh start (Try again) get the starting supply.
+    /// The player's tool shed. It carries through every garden, extra gardens too: a new garden and Try again don't refill it.
     /// </summary>
     public PowerUpSupply PowerUps { get; private set; }
 
@@ -104,9 +101,9 @@ public sealed class GameSession {
     }
 
     /// <summary>
-    /// What to store so this game can be resumed later. An extra garden is never saved; the level's board and power-ups are.
+    /// What to store so this game can be resumed later: the level's board and the shed. An extra garden's board is never saved.
     /// </summary>
-    public GameSave ToSave() => GameSave.From(Level, _levelBoard ?? Board, _levelPowerUps ?? PowerUps);
+    public GameSave ToSave() => GameSave.From(Level, _levelBoard ?? Board, PowerUps);
 
     /// <summary>
     /// Moves on once this garden is solved: back to the level after an extra garden, otherwise to the next level.
@@ -118,10 +115,8 @@ public sealed class GameSession {
         }
 
         if (_levelBoard is { } levelBoard) {
-            var levelPowerUps = _levelPowerUps ?? PowerUpSupply.Starting;
             _levelBoard = null;
-            _levelPowerUps = null;
-            SetGarden(LevelGarden, levelBoard, levelPowerUps);
+            SetGarden(LevelGarden, levelBoard);
             return true;
         }
 
@@ -146,14 +141,14 @@ public sealed class GameSession {
     }
 
     /// <summary>
-    /// Starts this garden again after running out of sun. Returns false otherwise.
+    /// Starts this garden again after running out of sun. Returns false otherwise. The shed isn't refilled.
     /// </summary>
     public bool TryRestart() {
         if (!CanRestart) {
             return false;
         }
 
-        SetGarden(LevelGarden, Board.Restart(), PowerUpSupply.Starting);
+        SetGarden(LevelGarden, Board.Restart());
         return true;
     }
 
@@ -176,34 +171,35 @@ public sealed class GameSession {
         ArgumentNullException.ThrowIfNull(levelGarden);
 
         _levelBoard = null;
-        _levelBoard = null;
-        _levelPowerUps = null;
-        SetGarden(levelGarden, levelGarden.Start(), PowerUpSupply.Starting);
+        SetGarden(levelGarden, levelGarden.Start());
+    }
+
+    /// <summary>
+    /// Starts the whole game over after Reset all progress: this level's garden, fresh, and the shed back to what a new player has.
+    /// </summary>
+    public void StartOver(LevelGarden levelGarden) {
+        GoToLevel(levelGarden);
+        PowerUps = PowerUpSupply.Starting;
     }
 
     /// <summary>
     /// Plays a garden outside the levels, setting the level's board aside until this one is solved.
-    /// Playing another extra garden on top keeps the same level board waiting.
+    /// Playing another extra garden on top keeps the same level board waiting. It uses the same shed.
     /// </summary>
     public void PlayExtraGarden(Puzzle puzzle) {
         ArgumentNullException.ThrowIfNull(puzzle);
 
-        if (_levelBoard is null) {
-            _levelBoard = Board;
-            _levelPowerUps = PowerUps;
-        }
-
-        SetGarden(LevelGarden, Board.Start(puzzle), PowerUpSupply.Starting);
+        _levelBoard ??= Board;
+        SetGarden(LevelGarden, Board.Start(puzzle));
     }
 
     // A level's garden, fresh.
     private void StartLevel(int level) => GoToLevel(GardenLevels.ForLevel(level));
 
     // A new garden forgets the last tap, so a tap on the old garden can't pair up with one on the new one.
-    private void SetGarden(LevelGarden levelGarden, Board board, PowerUpSupply powerUps) {
+    private void SetGarden(LevelGarden levelGarden, Board board) {
         LevelGarden = levelGarden;
         Board = board;
-        PowerUps = powerUps;
         CloseHint();
         _doubleTap.Reset();
         _boardBeforeTap = null;
