@@ -110,9 +110,10 @@ public sealed partial class GardenPageViewModel : ObservableObject {
         // The old garden can still be played while the level grows, and any save it makes is erased here too.
         if (eraseProgress) {
             _gameStorage.ResetProgress();
+            Session.StartOver(levelGarden);
+        } else {
+            Session.GoToLevel(levelGarden);
         }
-
-        Session.GoToLevel(levelGarden);
 #if DEBUG
         ShowNewGarden($"{GardenInfo()} · {timer.ElapsedMilliseconds} ms");
 #else
