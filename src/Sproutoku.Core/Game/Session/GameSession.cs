@@ -24,10 +24,10 @@ public sealed class GameSession {
     // The level's board, set aside while an extra garden is played. Null when playing the level itself.
     private Board? _levelBoard;
 
-    private GameSession(LevelGarden levelGarden, Board board, PowerUpSupply powerUps, DoubleTapDetector doubleTap) {
+    private GameSession(LevelGarden levelGarden, Board board, ToolShed tools, DoubleTapDetector doubleTap) {
         LevelGarden = levelGarden;
         Board = board;
-        PowerUps = powerUps;
+        Tools = tools;
         _doubleTap = doubleTap;
     }
 
@@ -54,7 +54,7 @@ public sealed class GameSession {
     /// <summary>
     /// The player's tool shed. It carries through every garden, extra gardens too: a new garden and Try again don't refill it.
     /// </summary>
-    public PowerUpSupply PowerUps { get; private set; }
+    public ToolShed Tools { get; private set; }
 
     // The open hint as the worm gave it. OpenHint is what's still left of it, worked out from this every time,
     // so a rule-out the player marks and then clears again comes back.
@@ -78,9 +78,9 @@ public sealed class GameSession {
     public bool UnlimitedTools { get; set; }
 
     /// <summary>
-    /// True if a power-up can be used now: there's one left (or Tools are unlimited) and the garden isn't over.
+    /// True if a tool can be used now: there's one left (or Tools are unlimited) and the garden isn't over.
     /// </summary>
-    public bool CanUse(PowerUp powerUp) => !Board.IsFinished && (PowerUps.Has(powerUp) || UnlimitedTools);
+    public bool CanUse(PowerUp tool) => !Board.IsFinished && (Tools.Has(tool) || UnlimitedTools);
 
     /// <summary>
     /// True while playing a garden outside the levels. Finishing it returns to the level.
@@ -97,13 +97,13 @@ public sealed class GameSession {
     /// </summary>
     public static GameSession Resume(GameSave? save, DoubleTapDetector? doubleTap = null) {
         var point = GameSave.Resume(save);
-        return new GameSession(point.Garden, point.Board, point.PowerUps, doubleTap ?? new DoubleTapDetector());
+        return new GameSession(point.Garden, point.Board, point.Tools, doubleTap ?? new DoubleTapDetector());
     }
 
     /// <summary>
     /// What to store so this game can be resumed later: the level's board and the shed. An extra garden's board is never saved.
     /// </summary>
-    public GameSave ToSave() => GameSave.From(Level, _levelBoard ?? Board, PowerUps);
+    public GameSave ToSave() => GameSave.From(Level, _levelBoard ?? Board, Tools);
 
     /// <summary>
     /// Moves on once this garden is solved: back to the level after an extra garden, otherwise to the next level.
@@ -179,7 +179,7 @@ public sealed class GameSession {
     /// </summary>
     public void StartOver(LevelGarden levelGarden) {
         GoToLevel(levelGarden);
-        PowerUps = PowerUpSupply.Starting;
+        Tools = ToolShed.Starting;
     }
 
     /// <summary>
@@ -475,10 +475,10 @@ public sealed class GameSession {
         _ => TapOutcome.Ignored,
     };
 
-    // Spends one of a power-up, unless the developer option makes them unlimited.
-    private void Spend(PowerUp powerUp) {
+    // Spends one of a tool, unless the developer option makes them unlimited.
+    private void Spend(PowerUp tool) {
         if (!UnlimitedTools) {
-            PowerUps = PowerUps.Spend(powerUp);
+            Tools = Tools.Spend(tool);
         }
     }
 

@@ -10,7 +10,7 @@ namespace Sproutoku.Core.Game.Saving;
 /// Where a game picks up: the level, its board, and the player's tool shed.
 /// </summary>
 public sealed record ResumePoint(LevelGarden Garden, Board Board) {
-    public PowerUpSupply PowerUps { get; init; } = PowerUpSupply.Starting;
+    public ToolShed Tools { get; init; } = ToolShed.Starting;
 }
 
 /// <summary>
@@ -23,18 +23,18 @@ public sealed record GameSave(int Version,
                               int SunsLeft,
                               string Cells,
                               string? GardenFingerprint = null,
-                              PowerUpSupply? PowerUps = null) {
+                              ToolShed? Tools = null) {
     /// <summary>
     /// Bump this when the save format changes.
     /// 3: the save holds its garden's fingerprint, so a board only restores onto the garden it was played on.
-    /// 4: PowerUps is the player's tool shed, carried through every garden, not one garden's own supply.
+    /// 4: Tools is the player's tool shed, carried through every garden, not one garden's own shed.
     /// Version 1 and 2 saves keep their level but not their board; version 3 saves keep their board but start the shed over. Other versions are ignored.
     /// </summary>
     public const int CurrentVersion = 4;
 
-    public static GameSave From(int level, Board board, PowerUpSupply? powerUps = null) {
+    public static GameSave From(int level, Board board, ToolShed? tools = null) {
         ArgumentNullException.ThrowIfNull(board);
-        return new GameSave(CurrentVersion, level, board.StartingSuns, board.SunsLeft, board.CellsToText(), GardenLikeness.Fingerprint(board.Puzzle), powerUps);
+        return new GameSave(CurrentVersion, level, board.StartingSuns, board.SunsLeft, board.CellsToText(), GardenLikeness.Fingerprint(board.Puzzle), tools);
     }
 
     public string ToJson() => JsonSerializer.Serialize(this);
@@ -52,11 +52,11 @@ public sealed record GameSave(int Version,
             var save = JsonSerializer.Deserialize<GameSave>(json);
             return save?.Version switch {
                 CurrentVersion => save,
-                // Before the shed, PowerUps was one garden's own supply, refilled every garden, so the shed starts over.
-                3 => save with { Version = CurrentVersion, PowerUps = null },
+                // Before the shed, Tools was one garden's own shed, refilled every garden, so the shed starts over.
+                3 => save with { Version = CurrentVersion, Tools = null },
                 // Saves from before fingerprints can't show whether their garden changed since,
                 // so they keep their level but not their board, and Resume starts that level fresh.
-                1 or 2 => save with { Version = CurrentVersion, Cells = "", GardenFingerprint = null, PowerUps = null },
+                1 or 2 => save with { Version = CurrentVersion, Cells = "", GardenFingerprint = null, Tools = null },
                 _ => null,
             };
         }
@@ -77,23 +77,23 @@ public sealed record GameSave(int Version,
             return new ResumePoint(first, first.Start());
         }
 
-        var shed = PowerUpSupply.IsValid(save.PowerUps) ? save.PowerUps! : PowerUpSupply.Starting;
+        var shed = ToolShed.IsValid(save.Tools) ? save.Tools! : ToolShed.Starting;
         var garden = GardenLevels.ForLevel(save.Level);
 
         // A board only restores onto the garden it was played on. If an update changed this level's garden, it starts fresh.
         if (save.GardenFingerprint != garden.Fingerprint || Board.TryRestore(garden.Puzzle, save.Cells, save.StartingSuns, save.SunsLeft) is not { } board) {
-            return new ResumePoint(garden, garden.Start()) { PowerUps = shed };
+            return new ResumePoint(garden, garden.Start()) { Tools = shed };
         }
 
         if (board.IsOutOfSun) {
-            return new ResumePoint(garden, board.Restart()) { PowerUps = shed };
+            return new ResumePoint(garden, board.Restart()) { Tools = shed };
         }
 
         if (board.IsSolved) {
             var next = GardenLevels.ForLevel(save.Level + 1);
-            return new ResumePoint(next, next.Start()) { PowerUps = shed };
+            return new ResumePoint(next, next.Start()) { Tools = shed };
         }
 
-        return new ResumePoint(garden, board) { PowerUps = shed };
+        return new ResumePoint(garden, board) { Tools = shed };
     }
 }

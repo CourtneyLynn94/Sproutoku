@@ -488,11 +488,11 @@ public sealed partial class GardenPageViewModel : ObservableObject {
         ShowResult(Session.Rake());
     }
 
-    private string ToolText(string name, PowerUp powerUp) =>
-        _session is null ? name : $"{name}\n{(Session.UnlimitedTools ? "∞" : Session.PowerUps[powerUp].ToString())}";
+    private string ToolText(string name, PowerUp tool) =>
+        _session is null ? name : $"{name}\n{(Session.UnlimitedTools ? "∞" : Session.Tools[tool].ToString())}";
 
-    private string ToolDescription(string name, PowerUp powerUp) =>
-        _session is null ? name : $"{name}, {Session.PowerUps[powerUp]} left";
+    private string ToolDescription(string name, PowerUp tool) =>
+        _session is null ? name : $"{name}, {Session.Tools[tool]} left";
     #endregion
 
     #region Journal

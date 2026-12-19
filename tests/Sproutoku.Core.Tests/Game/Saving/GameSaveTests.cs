@@ -160,58 +160,58 @@ public class GameSaveTests {
 
     [Fact]
     public void Resume_KeepsTheShed_ForARestoredBoard() {
-        var save = GameSave.From(2, Board.Start(Level2), new PowerUpSupply(0, 1, 0));
+        var save = GameSave.From(2, Board.Start(Level2), new ToolShed(0, 1, 0));
 
-        Assert.Equal(new PowerUpSupply(0, 1, 0), GameSave.Resume(save).PowerUps);
+        Assert.Equal(new ToolShed(0, 1, 0), GameSave.Resume(save).Tools);
     }
 
     [Theory]
     [InlineData(null)]
     [InlineData(-5)]
-    [InlineData(PowerUpSupply.Max + 1)]
+    [InlineData(ToolShed.Max + 1)]
     public void Resume_GivesANewPlayersShed_ForAMissingOrBrokenOne(int? worms) {
-        var save = GameSave.From(2, Board.Start(Level2), worms is { } count ? new PowerUpSupply(0, count, 0) : null);
+        var save = GameSave.From(2, Board.Start(Level2), worms is { } count ? new ToolShed(0, count, 0) : null);
 
-        Assert.Equal(PowerUpSupply.Starting, GameSave.Resume(save).PowerUps);
+        Assert.Equal(ToolShed.Starting, GameSave.Resume(save).Tools);
     }
 
     [Fact]
     public void Resume_KeepsTheShed_WhenTheGardenStartsFresh() {
         // The board doesn't fit, so the level starts fresh, but the shed is the player's, not the garden's.
-        var save = new GameSave(GameSave.CurrentVersion, 2, 3, 3, CellsThatDontFitLevel2(), PowerUps: new PowerUpSupply(0, 0, 0));
+        var save = new GameSave(GameSave.CurrentVersion, 2, 3, 3, CellsThatDontFitLevel2(), Tools: new ToolShed(0, 0, 0));
 
-        Assert.Equal(new PowerUpSupply(0, 0, 0), GameSave.Resume(save).PowerUps);
+        Assert.Equal(new ToolShed(0, 0, 0), GameSave.Resume(save).Tools);
     }
 
     [Fact]
     public void Resume_KeepsTheShed_WhenASolvedGardenMovesOn() {
         var board = Level1.Solution.Aggregate(Board.Start(Level1), (current, cell) => current.TryPlant(cell).Board);
-        var save = GameSave.From(1, board, new PowerUpSupply(1, 0, 2));
+        var save = GameSave.From(1, board, new ToolShed(1, 0, 2));
 
         var resumed = GameSave.Resume(save);
 
         Assert.Equal(2, resumed.Garden.Level);
-        Assert.Equal(new PowerUpSupply(1, 0, 2), resumed.PowerUps);
+        Assert.Equal(new ToolShed(1, 0, 2), resumed.Tools);
     }
 
     [Fact]
     public void FromJson_Version3Save_KeepsItsBoard_ButStartsTheShedOver() {
-        // Before version 4, PowerUps was one garden's own supply.
+        // Before version 4, Tools was one garden's own shed.
         var board = Board.Start(Level2).ToggleMark(WrongCell(Level2));
-        string json = (GameSave.From(2, board, new PowerUpSupply(0, 1, 0)) with { Version = 3 }).ToJson();
+        string json = (GameSave.From(2, board, new ToolShed(0, 1, 0)) with { Version = 3 }).ToJson();
 
         var save = GameSave.FromJson(json);
 
         Assert.NotNull(save);
         Assert.Equal(GameSave.CurrentVersion, save.Version);
         Assert.Equal(board.CellsToText(), save.Cells);
-        Assert.Null(save.PowerUps);
-        Assert.Equal(PowerUpSupply.Starting, GameSave.Resume(save).PowerUps);
+        Assert.Null(save.Tools);
+        Assert.Equal(ToolShed.Starting, GameSave.Resume(save).Tools);
     }
 
     [Fact]
-    public void Json_KeepsThePowerUps() {
-        var save = GameSave.From(2, Board.Start(Level2), new PowerUpSupply(0, 1, 0));
+    public void Json_KeepsTheTools() {
+        var save = GameSave.From(2, Board.Start(Level2), new ToolShed(0, 1, 0));
 
         Assert.Equal(save, GameSave.FromJson(save.ToJson()));
     }

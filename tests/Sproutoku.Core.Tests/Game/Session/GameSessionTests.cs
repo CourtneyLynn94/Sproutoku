@@ -596,18 +596,18 @@ public class GameSessionTests {
     }
     #endregion
 
-    #region Power-ups
+    #region Tools
     // A game whose level has only one Worm left, as if one had been used.
     private static GameSession GameWithOneWormLeft() =>
-        GameSession.Resume(NewGame().ToSave() with { PowerUps = new PowerUpSupply(0, 1, 0) });
+        GameSession.Resume(NewGame().ToSave() with { Tools = new ToolShed(0, 1, 0) });
 
     [Fact]
-    public void ANewGame_HasTheStartingPowerUps() {
-        Assert.Equal(PowerUpSupply.Starting, NewGame().PowerUps);
+    public void ANewGame_HasTheStartingTools() {
+        Assert.Equal(ToolShed.Starting, NewGame().Tools);
     }
 
     [Fact]
-    public void APowerUp_CanBeUsed_OnlyWithOneLeft_AndBeforeTheGardenEnds() {
+    public void ATool_CanBeUsed_OnlyWithOneLeft_AndBeforeTheGardenEnds() {
         var session = GameWithOneWormLeft();
 
         Assert.True(session.CanUse(PowerUp.Worm));
@@ -618,11 +618,11 @@ public class GameSessionTests {
     }
 
     [Fact]
-    public void PowerUps_AreSaved_AndResumed() {
+    public void Tools_AreSaved_AndResumed() {
         var session = GameWithOneWormLeft();
 
-        Assert.Equal(1, session.PowerUps.Worm);
-        Assert.Equal(1, GameSession.Resume(session.ToSave()).PowerUps.Worm);
+        Assert.Equal(1, session.Tools.Worm);
+        Assert.Equal(1, GameSession.Resume(session.ToSave()).Tools.Worm);
     }
 
     [Fact]
@@ -631,10 +631,10 @@ public class GameSessionTests {
 
         Solve(session);
         session.TryAdvance();
-        Assert.Equal(new PowerUpSupply(0, 1, 0), session.PowerUps);
+        Assert.Equal(new ToolShed(0, 1, 0), session.Tools);
 
         session.GoToLevel(5);
-        Assert.Equal(new PowerUpSupply(0, 1, 0), session.PowerUps);
+        Assert.Equal(new ToolShed(0, 1, 0), session.Tools);
     }
 
     [Fact]
@@ -644,7 +644,7 @@ public class GameSessionTests {
 
         session.TryRestart();
 
-        Assert.Equal(new PowerUpSupply(0, 1, 0), session.PowerUps);
+        Assert.Equal(new ToolShed(0, 1, 0), session.Tools);
     }
 
     [Fact]
@@ -652,15 +652,15 @@ public class GameSessionTests {
         var session = GameWithOneWormLeft();
 
         session.PlayExtraGarden(ExtraGarden());
-        Assert.Equal(1, session.PowerUps.Worm);
+        Assert.Equal(1, session.Tools.Worm);
 
         Assert.NotNull(session.UseWorm());
         session.ApplyHint();
-        Assert.Equal(0, session.ToSave().PowerUps?.Worm); // The level's save keeps the shed as it is now.
+        Assert.Equal(0, session.ToSave().Tools?.Worm); // The level's save keeps the shed as it is now.
 
         Solve(session);
         session.TryAdvance();
-        Assert.Equal(0, session.PowerUps.Worm);
+        Assert.Equal(0, session.Tools.Worm);
     }
 
     [Fact]
@@ -670,7 +670,7 @@ public class GameSessionTests {
         session.StartOver(GardenLevels.ForLevel(1));
 
         Assert.Equal(1, session.Level);
-        Assert.Equal(PowerUpSupply.Starting, session.PowerUps);
+        Assert.Equal(ToolShed.Starting, session.Tools);
     }
 
     #region Worm helper
@@ -679,19 +679,19 @@ public class GameSessionTests {
         var session = NewGame();
 
         Assert.NotNull(session.UseWorm());
-        Assert.Equal(PowerUpSupply.Starting.Worm - 1, session.PowerUps.Worm);
+        Assert.Equal(ToolShed.Starting.Worm - 1, session.Tools.Worm);
     }
 
     [Fact]
     public void UseWorm_WithNoneLeft_GivesNothing() {
         var session = NewGame();
-        for (int i = 0; i < PowerUpSupply.Starting.Worm; i++) {
+        for (int i = 0; i < ToolShed.Starting.Worm; i++) {
             session.UseWorm();
             session.ApplyHint();
         }
 
         Assert.Null(session.UseWorm());
-        Assert.Equal(0, session.PowerUps.Worm);
+        Assert.Equal(0, session.Tools.Worm);
     }
 
     [Fact]
@@ -700,7 +700,7 @@ public class GameSessionTests {
         Solve(session);
 
         Assert.Null(session.UseWorm());
-        Assert.Equal(PowerUpSupply.Starting.Worm, session.PowerUps.Worm);
+        Assert.Equal(ToolShed.Starting.Worm, session.Tools.Worm);
     }
 
     [Fact]
@@ -723,8 +723,8 @@ public class GameSessionTests {
             session.ApplyHint();
         }
 
-        Assert.Equal(PowerUpSupply.Starting.Worm, session.PowerUps.Worm);
-        Assert.Equal(PowerUpSupply.Starting.Worm, session.ToSave().PowerUps?.Worm);
+        Assert.Equal(ToolShed.Starting.Worm, session.Tools.Worm);
+        Assert.Equal(ToolShed.Starting.Worm, session.ToSave().Tools?.Worm);
     }
 
     [Fact]
@@ -787,7 +787,7 @@ public class GameSessionTests {
         var first = session.UseWorm();
 
         Assert.Same(first, session.UseWorm());
-        Assert.Equal(PowerUpSupply.Starting.Worm - 1, session.PowerUps.Worm);
+        Assert.Equal(ToolShed.Starting.Worm - 1, session.Tools.Worm);
     }
 
     [Fact]
@@ -880,7 +880,7 @@ public class GameSessionTests {
 
         Assert.Same(hint, session.UseWorm());
         Assert.True(session.IsHintFocused);
-        Assert.Equal(PowerUpSupply.Starting.Worm - 1, session.PowerUps.Worm);
+        Assert.Equal(ToolShed.Starting.Worm - 1, session.Tools.Worm);
 
         session.UnfocusHint();
         session.FocusHint();
@@ -971,7 +971,7 @@ public class GameSessionTests {
         var planted = Assert.Single(CellsIn(session, CellState.Planted));
         Assert.True(session.Board.Puzzle.IsSolutionCell(planted));
         Assert.Equal(session.Board.StartingSuns, session.Board.SunsLeft);
-        Assert.Equal(PowerUpSupply.Starting.Seedling - 1, session.PowerUps.Seedling);
+        Assert.Equal(ToolShed.Starting.Seedling - 1, session.Tools.Seedling);
     }
 
     [Fact]
@@ -996,7 +996,7 @@ public class GameSessionTests {
         Assert.Equal(WateringCanTool.MaxCells, revealed.Count);
         Assert.All(revealed, cell => Assert.False(session.Board.Puzzle.IsSolutionCell(cell)));
         Assert.Equal(TapOutcome.Ignored, SingleTap(session, revealed[0]).Outcome);
-        Assert.Equal(PowerUpSupply.Starting.Water - 1, session.PowerUps.Water);
+        Assert.Equal(ToolShed.Starting.Water - 1, session.Tools.Water);
     }
 
     [Fact]
@@ -1008,7 +1008,7 @@ public class GameSessionTests {
         }
 
         Assert.Equal(TapOutcome.Ignored, session.UseWater().Outcome);
-        Assert.Equal(PowerUpSupply.Starting.Water, session.PowerUps.Water);
+        Assert.Equal(ToolShed.Starting.Water, session.Tools.Water);
     }
     #endregion
 
