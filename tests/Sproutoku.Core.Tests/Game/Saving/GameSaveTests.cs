@@ -162,7 +162,7 @@ public class GameSaveTests {
     public void Resume_KeepsTheShed_ForARestoredBoard() {
         var save = GameSave.From(2, Board.Start(Level2), new ToolShed(0, 1, 0));
 
-        Assert.Equal(new ToolShed(0, 1, 0), GameSave.Resume(save).Tools);
+        Assert.Equal(new ToolShed(0, 1, 0), GameSave.Resume(save).Shed);
     }
 
     [Theory]
@@ -172,15 +172,15 @@ public class GameSaveTests {
     public void Resume_GivesANewPlayersShed_ForAMissingOrBrokenOne(int? worms) {
         var save = GameSave.From(2, Board.Start(Level2), worms is { } count ? new ToolShed(0, count, 0) : null);
 
-        Assert.Equal(ToolShed.Starting, GameSave.Resume(save).Tools);
+        Assert.Equal(ToolShed.Starting, GameSave.Resume(save).Shed);
     }
 
     [Fact]
     public void Resume_KeepsTheShed_WhenTheGardenStartsFresh() {
         // The board doesn't fit, so the level starts fresh, but the shed is the player's, not the garden's.
-        var save = new GameSave(GameSave.CurrentVersion, 2, 3, 3, CellsThatDontFitLevel2(), Tools: new ToolShed(0, 0, 0));
+        var save = new GameSave(GameSave.CurrentVersion, 2, 3, 3, CellsThatDontFitLevel2(), Shed: new ToolShed(0, 0, 0));
 
-        Assert.Equal(new ToolShed(0, 0, 0), GameSave.Resume(save).Tools);
+        Assert.Equal(new ToolShed(0, 0, 0), GameSave.Resume(save).Shed);
     }
 
     [Fact]
@@ -191,7 +191,7 @@ public class GameSaveTests {
         var resumed = GameSave.Resume(save);
 
         Assert.Equal(2, resumed.Garden.Level);
-        Assert.Equal(new ToolShed(1, 0, 2), resumed.Tools);
+        Assert.Equal(new ToolShed(1, 0, 2), resumed.Shed);
     }
 
     [Fact]
@@ -205,8 +205,8 @@ public class GameSaveTests {
         Assert.NotNull(save);
         Assert.Equal(GameSave.CurrentVersion, save.Version);
         Assert.Equal(board.CellsToText(), save.Cells);
-        Assert.Null(save.Tools);
-        Assert.Equal(ToolShed.Starting, GameSave.Resume(save).Tools);
+        Assert.Null(save.Shed);
+        Assert.Equal(ToolShed.Starting, GameSave.Resume(save).Shed);
     }
 
     [Fact]

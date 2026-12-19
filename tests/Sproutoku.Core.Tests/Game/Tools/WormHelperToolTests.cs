@@ -1,6 +1,6 @@
 using Sproutoku.Core.Gardens.Solving;
 
-namespace Sproutoku.Core.Tests.Game.PowerUps;
+namespace Sproutoku.Core.Tests.Game.Tools;
 
 public class WormHelperToolTests {
     // Rows 00111 / 11111 / 33122 / 33344 / 33444; its logic steps were worked out with a reference copy of the solver.

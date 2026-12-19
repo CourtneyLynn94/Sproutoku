@@ -1,7 +1,7 @@
 using Sproutoku.Core.Game.Boards;
 using Sproutoku.Core.Gardens.Puzzles;
 
-namespace Sproutoku.Core.Game.PowerUps;
+namespace Sproutoku.Core.Game.Tools;
 
 /// <summary>
 /// Which cells the watering can reveals: up to <see cref="MaxCells"/> random cells that hold no plant.

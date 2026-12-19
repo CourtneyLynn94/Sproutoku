@@ -1,9 +1,9 @@
-namespace Sproutoku.Core.Game.PowerUps;
+namespace Sproutoku.Core.Game.Tools;
 
 /// <summary>
 /// The counted tools. The Garden rake isn't one: it's an unlimited tool.
 /// </summary>
-public enum PowerUp {
+public enum ShedTool {
     /// <summary>
     /// Plants one correct seedling.
     /// </summary>
@@ -35,26 +35,26 @@ public sealed record ToolShed(int Seedling, int Worm, int Water) {
     /// </summary>
     public static ToolShed Starting { get; } = new(Seedling: 3, Worm: 3, Water: 3);
 
-    public int this[PowerUp tool] => tool switch {
-        PowerUp.Seedling => Seedling,
-        PowerUp.Worm => Worm,
-        PowerUp.Water => Water,
+    public int this[ShedTool tool] => tool switch {
+        ShedTool.Seedling => Seedling,
+        ShedTool.Worm => Worm,
+        ShedTool.Water => Water,
         _ => throw new ArgumentOutOfRangeException(nameof(tool), tool, "Not a tool."),
     };
 
-    public bool Has(PowerUp tool) => this[tool] > 0;
+    public bool Has(ShedTool tool) => this[tool] > 0;
 
     /// <summary>
     /// The shed with one fewer of a tool. Throws if there are none left.
     /// </summary>
-    public ToolShed Spend(PowerUp tool) {
+    public ToolShed Spend(ShedTool tool) {
         if (!Has(tool)) {
             throw new InvalidOperationException($"No {tool} left to spend.");
         }
 
         return tool switch {
-            PowerUp.Seedling => this with { Seedling = Seedling - 1 },
-            PowerUp.Worm => this with { Worm = Worm - 1 },
+            ShedTool.Seedling => this with { Seedling = Seedling - 1 },
+            ShedTool.Worm => this with { Worm = Worm - 1 },
             _ => this with { Water = Water - 1 },
         };
     }
@@ -62,6 +62,6 @@ public sealed record ToolShed(int Seedling, int Worm, int Water) {
     /// <summary>
     /// False for a shed that can't happen in play, such as a corrupted save with negative counts or more than the most it holds.
     /// </summary>
-    public static bool IsValid(ToolShed? tool) =>
-        tool is { Seedling: >= 0 and <= Max, Worm: >= 0 and <= Max, Water: >= 0 and <= Max };
+    public static bool IsValid(ToolShed? shed) =>
+        shed is { Seedling: >= 0 and <= Max, Worm: >= 0 and <= Max, Water: >= 0 and <= Max };
 }

@@ -3,7 +3,7 @@ using CommunityToolkit.Mvvm.Input;
 using Sproutoku.App.Services;
 using Sproutoku.Core.Game.Boards;
 using Sproutoku.Core.Game.Levels;
-using Sproutoku.Core.Game.PowerUps;
+using Sproutoku.Core.Game.Tools;
 using Sproutoku.Core.Game.Session;
 using System.Diagnostics;
 using Cell = Sproutoku.Core.Gardens.Puzzles.Cell;
@@ -431,17 +431,17 @@ public sealed partial class GardenPageViewModel : ObservableObject {
 
     #region Tool shelf
     // Each tool shows its name and count (∞ with the dev option); a tool works when there's one left and the garden isn't over.
-    public string SeedlingText => ToolText("Seedling", PowerUp.Seedling);
-    public string WormText => ToolText("Worm", PowerUp.Worm);
-    public string WaterText => ToolText("Water", PowerUp.Water);
+    public string SeedlingText => ToolText("Seedling", ShedTool.Seedling);
+    public string WormText => ToolText("Worm", ShedTool.Worm);
+    public string WaterText => ToolText("Water", ShedTool.Water);
 
-    public string SeedlingDescription => ToolDescription("Seedling", PowerUp.Seedling);
-    public string WormDescription => ToolDescription("Worm", PowerUp.Worm);
-    public string WaterDescription => ToolDescription("Water", PowerUp.Water);
+    public string SeedlingDescription => ToolDescription("Seedling", ShedTool.Seedling);
+    public string WormDescription => ToolDescription("Worm", ShedTool.Worm);
+    public string WaterDescription => ToolDescription("Water", ShedTool.Water);
 
-    public bool CanUseSeedling => _session?.CanUse(PowerUp.Seedling) == true;
-    public bool CanUseWater => _session?.CanUse(PowerUp.Water) == true;
-    private bool CanUseWorm => _session?.CanUse(PowerUp.Worm) == true;
+    public bool CanUseSeedling => _session?.CanUse(ShedTool.Seedling) == true;
+    public bool CanUseWater => _session?.CanUse(ShedTool.Water) == true;
+    private bool CanUseWorm => _session?.CanUse(ShedTool.Worm) == true;
     private bool CanRake => _session?.CanRake == true;
 
     // The next step, focused on the board. With a hint already open, this focuses it again for free.
@@ -488,11 +488,11 @@ public sealed partial class GardenPageViewModel : ObservableObject {
         ShowResult(Session.Rake());
     }
 
-    private string ToolText(string name, PowerUp tool) =>
-        _session is null ? name : $"{name}\n{(Session.UnlimitedTools ? "∞" : Session.Tools[tool].ToString())}";
+    private string ToolText(string name, ShedTool tool) =>
+        _session is null ? name : $"{name}\n{(Session.UnlimitedTools ? "∞" : Session.Shed[tool].ToString())}";
 
-    private string ToolDescription(string name, PowerUp tool) =>
-        _session is null ? name : $"{name}, {Session.Tools[tool]} left";
+    private string ToolDescription(string name, ShedTool tool) =>
+        _session is null ? name : $"{name}, {Session.Shed[tool]} left";
     #endregion
 
     #region Journal

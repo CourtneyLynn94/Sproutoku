@@ -2,7 +2,7 @@ using Sproutoku.Core.Game.Boards;
 using Sproutoku.Core.Gardens.Puzzles;
 using Sproutoku.Core.Gardens.Solving;
 
-namespace Sproutoku.Core.Game.PowerUps;
+namespace Sproutoku.Core.Game.Tools;
 
 /// <summary>
 /// One Worm hint: the next step, shown more than told.

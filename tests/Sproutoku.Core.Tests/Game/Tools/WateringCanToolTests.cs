@@ -1,4 +1,4 @@
-namespace Sproutoku.Core.Tests.Game.PowerUps;
+namespace Sproutoku.Core.Tests.Game.Tools;
 
 public class WateringCanToolTests {
     // TestGardens' 5×5. Its solution: (0,0) (1,2) (2,4) (3,1) (4,3).

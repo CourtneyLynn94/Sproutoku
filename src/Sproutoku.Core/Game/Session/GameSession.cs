@@ -1,7 +1,7 @@
 using Sproutoku.Core.Game.Boards;
 using Sproutoku.Core.Game.Input;
 using Sproutoku.Core.Game.Levels;
-using Sproutoku.Core.Game.PowerUps;
+using Sproutoku.Core.Game.Tools;
 using Sproutoku.Core.Game.Saving;
 using Sproutoku.Core.Gardens.Puzzles;
 
@@ -24,10 +24,10 @@ public sealed class GameSession {
     // The level's board, set aside while an extra garden is played. Null when playing the level itself.
     private Board? _levelBoard;
 
-    private GameSession(LevelGarden levelGarden, Board board, ToolShed tools, DoubleTapDetector doubleTap) {
+    private GameSession(LevelGarden levelGarden, Board board, ToolShed shed, DoubleTapDetector doubleTap) {
         LevelGarden = levelGarden;
         Board = board;
-        Tools = tools;
+        Shed = shed;
         _doubleTap = doubleTap;
     }
 
@@ -54,7 +54,7 @@ public sealed class GameSession {
     /// <summary>
     /// The player's tool shed. It carries through every garden, extra gardens too: a new garden and Try again don't refill it.
     /// </summary>
-    public ToolShed Tools { get; private set; }
+    public ToolShed Shed { get; private set; }
 
     // The open hint as the worm gave it. OpenHint is what's still left of it, worked out from this every time,
     // so a rule-out the player marks and then clears again comes back.
@@ -80,7 +80,7 @@ public sealed class GameSession {
     /// <summary>
     /// True if a tool can be used now: there's one left (or Tools are unlimited) and the garden isn't over.
     /// </summary>
-    public bool CanUse(PowerUp tool) => !Board.IsFinished && (Tools.Has(tool) || UnlimitedTools);
+    public bool CanUse(ShedTool tool) => !Board.IsFinished && (Shed.Has(tool) || UnlimitedTools);
 
     /// <summary>
     /// True while playing a garden outside the levels. Finishing it returns to the level.
@@ -97,13 +97,13 @@ public sealed class GameSession {
     /// </summary>
     public static GameSession Resume(GameSave? save, DoubleTapDetector? doubleTap = null) {
         var point = GameSave.Resume(save);
-        return new GameSession(point.Garden, point.Board, point.Tools, doubleTap ?? new DoubleTapDetector());
+        return new GameSession(point.Garden, point.Board, point.Shed, doubleTap ?? new DoubleTapDetector());
     }
 
     /// <summary>
     /// What to store so this game can be resumed later: the level's board and the shed. An extra garden's board is never saved.
     /// </summary>
-    public GameSave ToSave() => GameSave.From(Level, _levelBoard ?? Board, Tools);
+    public GameSave ToSave() => GameSave.From(Level, _levelBoard ?? Board, Shed);
 
     /// <summary>
     /// Moves on once this garden is solved: back to the level after an extra garden, otherwise to the next level.
@@ -179,7 +179,7 @@ public sealed class GameSession {
     /// </summary>
     public void StartOver(LevelGarden levelGarden) {
         GoToLevel(levelGarden);
-        Tools = ToolShed.Starting;
+        Shed = ToolShed.Starting;
     }
 
     /// <summary>
@@ -304,12 +304,12 @@ public sealed class GameSession {
             FocusHint();
             return OpenHint;
         }
-        if (!CanUse(PowerUp.Worm)) return null;
+        if (!CanUse(ShedTool.Worm)) return null;
 
         var hint = WormHelperTool.HintFor(Board);
         if (hint is null) return null;
 
-        Spend(PowerUp.Worm);
+        Spend(ShedTool.Worm);
 
         _givenHint = hint;
         OpenHint = hint;
@@ -380,12 +380,12 @@ public sealed class GameSession {
     /// Does nothing and spends nothing if none are left or the garden is over.
     /// </summary>
     public TapResult UseSeedling() {
-        if (!CanUse(PowerUp.Seedling) || SeedlingTool.CellFor(Board, Random.Shared) is not { } cell) {
+        if (!CanUse(ShedTool.Seedling) || SeedlingTool.CellFor(Board, Random.Shared) is not { } cell) {
             return new TapResult(TapOutcome.Ignored, EndedGarden: false);
         }
 
         ForgetLastTap();
-        Spend(PowerUp.Seedling);
+        Spend(ShedTool.Seedling);
         Board = Board.TryPlant(cell).Board;
         UpdateHint();
         return new TapResult(TapOutcome.Grew, Board.IsFinished);
@@ -396,13 +396,13 @@ public sealed class GameSession {
     /// Does nothing and spends nothing if none are left, the garden is over, or no empty cell without a plant is left.
     /// </summary>
     public TapResult UseWater() {
-        var cells = CanUse(PowerUp.Water) ? WateringCanTool.CellsFor(Board, Random.Shared) : [];
+        var cells = CanUse(ShedTool.Water) ? WateringCanTool.CellsFor(Board, Random.Shared) : [];
         if (cells.Count == 0) {
             return new TapResult(TapOutcome.Ignored, EndedGarden: false);
         }
 
         ForgetLastTap();
-        Spend(PowerUp.Water);
+        Spend(ShedTool.Water);
 
         var board = Board;
         foreach (var cell in cells) {
@@ -476,9 +476,9 @@ public sealed class GameSession {
     };
 
     // Spends one of a tool, unless the developer option makes them unlimited.
-    private void Spend(PowerUp tool) {
+    private void Spend(ShedTool tool) {
         if (!UnlimitedTools) {
-            Tools = Tools.Spend(tool);
+            Shed = Shed.Spend(tool);
         }
     }
 

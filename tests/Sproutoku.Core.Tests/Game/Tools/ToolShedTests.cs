@@ -1,4 +1,4 @@
-namespace Sproutoku.Core.Tests.Game.PowerUps;
+namespace Sproutoku.Core.Tests.Game.Tools;
 
 public class ToolShedTests {
     [Fact]
@@ -11,18 +11,18 @@ public class ToolShedTests {
     public void Counts_CanBeReadByTool() {
         var shed = new ToolShed(Seedling: 1, Worm: 2, Water: 3);
 
-        Assert.Equal(1, shed[PowerUp.Seedling]);
-        Assert.Equal(2, shed[PowerUp.Worm]);
-        Assert.Equal(3, shed[PowerUp.Water]);
+        Assert.Equal(1, shed[ShedTool.Seedling]);
+        Assert.Equal(2, shed[ShedTool.Worm]);
+        Assert.Equal(3, shed[ShedTool.Water]);
     }
 
     [Fact]
     public void Spending_TakesOneOfThatToolOnly() {
         var shed = new ToolShed(Seedling: 1, Worm: 2, Water: 3);
 
-        Assert.Equal(new ToolShed(1, 1, 3), shed.Spend(PowerUp.Worm));
-        Assert.Equal(new ToolShed(0, 2, 3), shed.Spend(PowerUp.Seedling));
-        Assert.Equal(new ToolShed(1, 2, 2), shed.Spend(PowerUp.Water));
+        Assert.Equal(new ToolShed(1, 1, 3), shed.Spend(ShedTool.Worm));
+        Assert.Equal(new ToolShed(0, 2, 3), shed.Spend(ShedTool.Seedling));
+        Assert.Equal(new ToolShed(1, 2, 2), shed.Spend(ShedTool.Water));
         Assert.Equal(new ToolShed(1, 2, 3), shed); // The original doesn't change.
     }
 
@@ -30,8 +30,8 @@ public class ToolShedTests {
     public void Spending_WithNoneLeft_Throws() {
         var shed = new ToolShed(Seedling: 0, Worm: 2, Water: 2);
 
-        Assert.False(shed.Has(PowerUp.Seedling));
-        Assert.Throws<InvalidOperationException>(() => shed.Spend(PowerUp.Seedling));
+        Assert.False(shed.Has(ShedTool.Seedling));
+        Assert.Throws<InvalidOperationException>(() => shed.Spend(ShedTool.Seedling));
     }
 
     [Fact]

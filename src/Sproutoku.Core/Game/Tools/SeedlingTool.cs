@@ -1,7 +1,7 @@
 using Sproutoku.Core.Game.Boards;
 using Sproutoku.Core.Gardens.Puzzles;
 
-namespace Sproutoku.Core.Game.PowerUps;
+namespace Sproutoku.Core.Game.Tools;
 
 /// <summary>
 /// Which plant a seedling grows: the correct plant of a random bed that doesn't have its plant yet.
