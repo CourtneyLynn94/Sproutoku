@@ -48,8 +48,15 @@ public sealed record WormHint(
 /// It never peeks at the answer; a ✕ the next step proves wrong is called out in that hint.
 /// </summary>
 public static class WormHelperTool {
-    // A "would starve" hint names its cells up to this many; past that, the preview marks show them.
-    private const int MaxCellsNamed = 4;
+    // The ways a plant on one cell rules out another, in the order the Worm explains them: lines first, then beds, then touching.
+    private enum BlockWay {
+        SameRow,
+        SameColumn,
+        SameBed,
+        Touching,
+    }
+
+    private static readonly BlockWay[] BlockWays = Enum.GetValues<BlockWay>();
 
     /// <summary>
     /// The next step for this board, or null if the garden is over or there's nothing left to work out.
@@ -71,6 +78,11 @@ public static class WormHelperTool {
                 if (linesAndNeighbors.Count > 0) {
                     ruleOuts = linesAndNeighbors;
                 }
+            }
+
+            // A "would starve" step comes one cell at a time, so the player can find the others the same way.
+            if (step.Technique == Technique.WouldStarve) {
+                ruleOuts = [SimplestBlocker(board.Puzzle, ruleOuts, step.Reasons)];
             }
 
             // A plant this step proves, sitting under a ✕: that ✕ is a mistake.
@@ -140,16 +152,57 @@ public static class WormHelperTool {
                     ? $"Every open cell in {Lines(lines)} is {Name(beds[0])}. Rule out {Name(beds[0])}'s other cells."
                     : $"Every open cell in {Lines(lines)} is {Beds(beds, "or")}. Rule out their other cells.";
 
-            default: {
-                // WouldStarve: the area that would be left with nowhere to grow, and the rules that would do it.
-                string area = Name(step.Areas[0]);
-                string where = ruleOuts.Count <= MaxCellsNamed
-                    ? $"on {Join(ruleOuts.Select(cell => cell.Label), "or")}"
-                    : "on any of these cells";
-                return $"A plant {where} would block all of {area}'s open cells ({WhyBlocked(puzzle, ruleOuts, step.Reasons)}). Rule {(ruleOuts.Count == 1 ? "it" : "them")} out.";
-            }
+            default:
+                return WouldStarveText(puzzle, step.Areas[0], step.Reasons, ruleOuts[0]);
         }
     }
+
+    // "A plant on E3 would touch all of row 2's remaining cells. Rule it out."
+    // When the cell blocks them in mixed ways, a shared bed is called out: it's the one reason a dimmed board doesn't show.
+    private static string WouldStarveText(Puzzle puzzle, Area area, IReadOnlyList<Cell> open, Cell blocker) {
+        string name = Name(area);
+        var shared = SharedWay(puzzle, blocker, open);
+        string text = $"A plant on {blocker.Label} would {(shared is { } way ? Verb(puzzle, way, blocker) : "block")} all of {name}'s remaining cells.";
+
+        int sameBed = open.Count(cell => FirstWay(puzzle, blocker, cell) == BlockWay.SameBed);
+        if (shared is null && sameBed > 0) {
+            string cells = sameBed == 1 ? "a cell" : "cells";
+            text += $" {blocker.Label} is in {BedNames.For(puzzle.RegionAt(blocker))}, which also has {cells} in {name}.";
+        }
+
+        return $"{text} Rule it out.";
+    }
+
+    // The cell a "would starve" hint rules out: one that blocks every open cell in a single way comes first
+    // (a shared row or column, then a shared bed, then touching), then one that takes mixed ways; ties go in reading order.
+    private static Cell SimplestBlocker(Puzzle puzzle, List<Cell> blockers, IReadOnlyList<Cell> open) =>
+        blockers.OrderBy(cell => SharedWay(puzzle, cell, open) is { } way ? (int)way : BlockWays.Length).First();
+
+    // The first way a plant on this cell would block every open cell, or null if it takes more than one way.
+    private static BlockWay? SharedWay(Puzzle puzzle, Cell plant, IReadOnlyList<Cell> open) {
+        foreach (var way in BlockWays) {
+            if (open.All(cell => BlocksBy(puzzle, way, plant, cell))) return way;
+        }
+
+        return null;
+    }
+
+    // The first way a plant on one cell blocks another.
+    private static BlockWay FirstWay(Puzzle puzzle, Cell plant, Cell other) => BlockWays.First(way => BlocksBy(puzzle, way, plant, other));
+
+    private static bool BlocksBy(Puzzle puzzle, BlockWay way, Cell plant, Cell other) => way switch {
+        BlockWay.SameRow => plant.Row == other.Row,
+        BlockWay.SameColumn => plant.Column == other.Column,
+        BlockWay.SameBed => puzzle.RegionAt(plant) == puzzle.RegionAt(other),
+        _ => plant.Touches(other),
+    };
+
+    private static string Verb(Puzzle puzzle, BlockWay way, Cell plant) => way switch {
+        BlockWay.SameRow => "share a row with",
+        BlockWay.SameColumn => "share a column with",
+        BlockWay.SameBed => $"share the {BedNames.For(puzzle.RegionAt(plant))} bed with",
+        _ => "touch",
+    };
 
     // Whether a cell shares the plant's row or column, or touches it (diagonals too).
     private static bool SharesALineOrTouches(Cell plant, Cell cell) =>
@@ -163,7 +216,7 @@ public static class WormHelperTool {
         List<Cell> cells = step.Technique switch {
             Technique.PlantRulesOut => [step.Reasons[0]],
             Technique.OnlyCellLeft => [step.Plants[0]],
-            Technique.WouldStarve when ruleOuts.Count <= MaxCellsNamed => ruleOuts,
+            Technique.WouldStarve => ruleOuts,
             _ => [],
         };
 
@@ -175,30 +228,6 @@ public static class WormHelperTool {
             .Distinct().Order().ToList();
 
         return (rows, columns);
-    }
-
-    // Which rules let a plant in a ruled-out cell block the area's open cells. Only the ones that apply are listed.
-    private static string WhyBlocked(Puzzle puzzle, IReadOnlyList<Cell> blockers, IReadOnlyList<Cell> openCells) {
-        bool sameBed = false, sameLine = false, touching = false;
-
-        foreach (var blocker in blockers) {
-            foreach (var cell in openCells) {
-                if (puzzle.RegionAt(cell) == puzzle.RegionAt(blocker)) {
-                    sameBed = true;
-                } else if (cell.Row == blocker.Row || cell.Column == blocker.Column) {
-                    sameLine = true;
-                } else {
-                    touching = true; // The solver only rules a cell out if one of the three applies, so this one does.
-                }
-            }
-        }
-
-        var rules = new List<string>();
-        if (sameBed) rules.Add("same bed");
-        if (sameLine) rules.Add("same row or column");
-        if (touching) rules.Add("touching");
-
-        return rules.Count == 1 ? rules[0] : $"{string.Join(", ", rules.Take(rules.Count - 1))}, or {rules[^1]}";
     }
 
     private static IEnumerable<Cell> CellsOf(Puzzle puzzle, Area area) {

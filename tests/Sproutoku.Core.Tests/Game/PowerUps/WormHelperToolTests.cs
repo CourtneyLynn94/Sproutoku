@@ -9,6 +9,21 @@ public class WormHelperToolTests {
     private static Board MarkedAt(params Cell[] cells) =>
         cells.Aggregate(Board.Start(Garden), (board, cell) => board.ToggleMark(cell));
 
+    // Garden 20 as a tester played it (#136). Beds 000122 / 011112 / 011222 / 311222 / 341455 / 344445; bed 2 runs from E1 down to D3 and F4.
+    private static readonly Puzzle Garden20 = Puzzle.Create(
+        TestGardens.Regions("000122", "011112", "011222", "311222", "341455", "344445"),
+        [new(0, 1), new(1, 3), new(2, 5), new(3, 0), new(5, 2), new(4, 4)]);
+
+    // The tester's ✕ marks when the Worm gave its hint about row 2. All of them are correct.
+    private static Board Garden20Board() => new Cell[] {
+        new(0, 0), new(0, 3), new(0, 4), new(0, 5),
+        new(1, 0), new(1, 1), new(1, 2),
+        new(2, 0),
+        new(3, 5),
+        new(4, 1), new(4, 2),
+        new(5, 4),
+    }.Aggregate(Board.Start(Garden20), (board, cell) => board.ToggleMark(cell));
+
     [Fact]
     public void OnAFreshGarden_TheWormGivesTheFirstStep() {
         var hint = WormHelperTool.HintFor(Board.Start(Garden));
@@ -41,17 +56,50 @@ public class WormHelperToolTests {
     }
 
     [Fact]
-    public void AWouldStarveHint_NamesTheRulesThatApply() {
-        var hint = WormHelperTool.HintFor(MarkedAt(new(0, 2), new(0, 3), new(0, 4), new(2, 0), new(2, 1), new(2, 2)));
+    public void AWouldStarveHint_RulesOutOneCell_AndTheNextHintGivesTheOther() {
+        var board = MarkedAt(new(0, 2), new(0, 3), new(0, 4), new(2, 0), new(2, 1), new(2, 2));
 
-        // A plant at (1,0) or (1,1) would block Soil's open cells (0,0) and (0,1): same column, or touching diagonally.
+        // Soil's open cells are A1 and B1. A plant on A2 or B2 would touch both, but the hint is one cell: A2 first, in reading order.
+        var first = WormHelperTool.HintFor(board);
+        Assert.NotNull(first);
+        Assert.Equal(Technique.WouldStarve, first.Step.Technique);
+        Assert.Equal($"A plant on A2 would touch all of {BedNames.For(0)}'s remaining cells. Rule it out.", first.Message);
+        Assert.Equal([1], first.NamedRows); // Only A2 is named, so only column A and row 2 are darkened.
+        Assert.Equal([0], first.NamedColumns);
+        Assert.Equal([new Cell(1, 0)], first.RuleOuts);
+        Assert.Equal([new Cell(0, 0), new Cell(0, 1), new Cell(1, 0)], first.Focus);
+
+        var second = WormHelperTool.HintFor(board.RevealEmpty(new Cell(1, 0)));
+        Assert.NotNull(second);
+        Assert.Equal($"A plant on B2 would touch all of {BedNames.For(0)}'s remaining cells. Rule it out.", second.Message);
+        Assert.Equal([new Cell(1, 1)], second.RuleOuts);
+    }
+
+    [Fact]
+    public void AWouldStarveHint_GivesACellThatBlocksInOneWay_First() {
+        var hint = WormHelperTool.HintFor(Garden20Board());
+
+        // Row 2's open cells are D2, E2 and F2. E3 touches all three; D3 blocks them in three different ways, so it waits for the next hint.
         Assert.NotNull(hint);
         Assert.Equal(Technique.WouldStarve, hint.Step.Technique);
-        Assert.Equal($"A plant on A2 or B2 would block all of {BedNames.For(0)}'s open cells (same row or column, or touching). Rule them out.", hint.Message);
-        Assert.Equal([1], hint.NamedRows);
-        Assert.Equal([0, 1], hint.NamedColumns);
-        Assert.Equal([new Cell(1, 0), new Cell(1, 1)], hint.RuleOuts);
-        Assert.Equal([new Cell(0, 0), new Cell(0, 1), new Cell(1, 0), new Cell(1, 1)], hint.Focus);
+        Assert.Equal("A plant on E3 would touch all of row 2's remaining cells. Rule it out.", hint.Message);
+        Assert.Equal([new Cell(2, 4)], hint.RuleOuts);
+        Assert.Equal([1, 2], hint.NamedRows); // Row 2 and E3.
+        Assert.Equal([4], hint.NamedColumns);
+    }
+
+    [Fact]
+    public void AWouldStarveHint_CallsOutASharedBed_WhenTheWaysDiffer() {
+        var board = Garden20Board().RevealEmpty(new Cell(2, 4)); // E3, as applying the first hint does.
+
+        var hint = WormHelperTool.HintFor(board);
+
+        // F2 is in the same bed as D3: the hint that looked wrong while the rest of that bed was dimmed (#136).
+        Assert.NotNull(hint);
+        Assert.Equal(
+            $"A plant on D3 would block all of row 2's remaining cells. D3 is in {BedNames.For(2)}, which also has a cell in row 2. Rule it out.",
+            hint.Message);
+        Assert.Equal([new Cell(2, 3)], hint.RuleOuts);
     }
 
     [Fact]
