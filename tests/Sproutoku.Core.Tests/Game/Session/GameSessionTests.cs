@@ -719,6 +719,61 @@ public class GameSessionTests {
     }
 
     [Fact]
+    public void AHardGarden_EarnsOneTool_EvenWithAMistake() {
+        var session = GameAt(30, ToolShed.NewPlayer);
+        Assert.Equal(GardenTier.Hard, session.LevelGarden.Recipe.Tier);
+        session.Plant(WrongCells(session.Board.Puzzle).First());
+
+        Solve(session);
+
+        Assert.NotNull(session.Reward);
+        Assert.Equal(GardenTier.Hard, session.Reward.Tier);
+        Assert.False(session.Reward.Flawless);
+        Assert.Equal([ShedTool.Seedling], session.Reward.Added);
+        Assert.Equal(new ToolShed(4, 3, 3), session.Shed);
+    }
+
+    [Fact]
+    public void AFlawlessHardGarden_EarnsBothRewards() {
+        var session = GameAt(30, new ToolShed(3, 1, 3));
+
+        Solve(session);
+
+        Assert.NotNull(session.Reward);
+        Assert.True(session.Reward.Flawless);
+        Assert.Equal([ShedTool.Worm, ShedTool.Worm], session.Reward.Added); // Each goes to the tool with fewest at that moment.
+        Assert.Equal(new ToolShed(3, 3, 3), session.Shed);
+    }
+
+    [Fact]
+    public void ASuperHardGarden_EarnsTwoTools_AndThreeWhenFlawless() {
+        var helped = GameAt(50, ToolShed.NewPlayer);
+        Assert.Equal(GardenTier.SuperHard, helped.LevelGarden.Recipe.Tier);
+        helped.UseWater();
+        Solve(helped);
+
+        var flawless = GameAt(50, ToolShed.NewPlayer);
+        Solve(flawless);
+
+        Assert.NotNull(helped.Reward);
+        Assert.Equal(ShedReward.ForSuperHard, helped.Reward.Added.Count);
+        Assert.NotNull(flawless.Reward);
+        Assert.Equal(ShedReward.ForSuperHard + ShedReward.ForFlawless, flawless.Reward.Added.Count);
+        Assert.Equal(new ToolShed(4, 4, 4), flawless.Shed);
+    }
+
+    [Fact]
+    public void AHardGardensRewards_ThatDontFit_AreCountedAsMissed() {
+        var session = GameAt(30, new ToolShed(ToolShed.Max, ToolShed.Max, ToolShed.Max - 1));
+
+        Solve(session); // Flawless: two tools, but only one fits.
+
+        Assert.NotNull(session.Reward);
+        Assert.Equal([ShedTool.Water], session.Reward.Added);
+        Assert.Equal(1, session.Reward.Missed);
+    }
+
+    [Fact]
     public void ANewGarden_ClearsTheLastReward() {
         var session = GameAt(7, ToolShed.NewPlayer);
         Solve(session);

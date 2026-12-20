@@ -498,13 +498,20 @@ public sealed class GameSession {
         return new TapResult(outcome, Board.IsFinished);
     }
 
-    // Gives what a garden earns, once, the moment it's solved.
-    // A flawless garden (no mistakes, no tool from the shed) that's Medium or harder earns one tool. Extra gardens have no grade, so they don't count.
+    // Gives what a garden earns, once, the moment it's solved: a Hard garden one tool and a Super hard garden two, however they were grown,
+    // and a flawless garden (no mistakes, no tool from the shed) that's Medium or harder one more. Extra gardens have no tier or grade, so they earn nothing.
     private void RewardIfSolved() {
         if (!Board.IsSolved || Reward is not null) return;
 
-        bool flawless = !IsExtraGarden && !_usedShedTool && Board.Mistakes == 0 && LevelGarden.Garden.Grade >= DifficultyGrade.Medium;
-        Reward = flawless ? AddToShed(count: 1) with { Flawless = true } : ShedReward.None;
+        if (IsExtraGarden) {
+            Reward = ShedReward.None;
+            return;
+        }
+
+        var tier = LevelGarden.Recipe.Tier;
+        bool flawless = !_usedShedTool && Board.Mistakes == 0 && LevelGarden.Garden.Grade >= DifficultyGrade.Medium;
+        int count = ShedReward.ForTier(tier) + (flawless ? ShedReward.ForFlawless : 0);
+        Reward = count == 0 ? ShedReward.None : AddToShed(count) with { Tier = tier, Flawless = flawless };
     }
 
     // Adds tools to the shed one at a time, each to the tool the player has fewest of. Ones that don't fit are counted as missed.
@@ -520,7 +527,7 @@ public sealed class GameSession {
             }
         }
 
-        return new ShedReward(Flawless: false, added, missed);
+        return new ShedReward(GardenTier.Normal, Flawless: false, added, missed);
     }
 
     // Spends one of a tool, unless the developer option makes them unlimited. Either way the board is no longer flawless.
