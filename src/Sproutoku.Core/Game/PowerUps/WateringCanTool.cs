@@ -25,7 +25,7 @@ public static class WateringCanTool {
             from row in Enumerable.Range(0, board.Size)
             from column in Enumerable.Range(0, board.Size)
             let cell = new Cell(row, column)
-            where board[cell] == CellState.Empty && !board.Puzzle.IsSolutionCell(cell)
+            where board[cell] != CellState.Planted && !board.Puzzle.IsSolutionCell(cell)
             select cell).ToList();
 
         var picked = new List<Cell>();

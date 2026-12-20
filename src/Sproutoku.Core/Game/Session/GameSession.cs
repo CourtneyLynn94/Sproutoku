@@ -146,6 +146,11 @@ public sealed class GameSession {
     }
 
     /// <summary>
+    /// Moves on to the next level without finishing this one, for players who are stuck.
+    /// </summary>
+    public void SkipGarden() => StartLevel(Level + 1);
+
+    /// <summary>
     /// Starts this garden again after running out of sun. Returns false otherwise.
     /// </summary>
     public bool TryRestart() {

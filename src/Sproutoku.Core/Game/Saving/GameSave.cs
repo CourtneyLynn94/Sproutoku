@@ -27,9 +27,10 @@ public sealed record GameSave(int Version,
     /// <summary>
     /// Bump this when the save format changes.
     /// 3: the save holds its garden's fingerprint, so a board only restores onto the garden it was played on.
+    /// 4: tidier saves.
     /// Version 1 and 2 saves keep their level but not their board; other versions are ignored.
     /// </summary>
-    public const int CurrentVersion = 3;
+    public const int CurrentVersion = 4;
 
     public static GameSave From(int level, Board board, PowerUpSupply? powerUps = null) {
         ArgumentNullException.ThrowIfNull(board);

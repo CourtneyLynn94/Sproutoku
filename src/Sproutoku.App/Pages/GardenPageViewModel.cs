@@ -188,7 +188,8 @@ public sealed partial class GardenPageViewModel : ObservableObject {
                         ShowEndOfGarden();
                     }
                 }
-            } else {
+            } else if (Session.Level % 10 != 0) {
+                // Hard levels wait for the player to tap Next garden themselves.
                 await AdvanceAsync();
             }
 
@@ -333,7 +334,9 @@ public sealed partial class GardenPageViewModel : ObservableObject {
         if (result.Outcome == TapOutcome.Ignored) return;
 
         PlayHaptic(result.Outcome);
-        Save();
+#if ANDROID
+        Save(); // Windows saves when the app closes.
+#endif
         Refresh();
 
         if (result.EndedGarden) {
@@ -448,7 +451,7 @@ public sealed partial class GardenPageViewModel : ObservableObject {
     private void UseWorm() {
         var hint = Session.UseWorm();
         if (hint is null) {
-            Info = "Your worm has nothing new to show.";
+            Info = "Your worm has nothing new too show.";
             return;
         }
 
@@ -461,9 +464,18 @@ public sealed partial class GardenPageViewModel : ObservableObject {
     [RelayCommand(CanExecute = nameof(CanUseSeedling))]
     private void UseSeedling() => ShowResult(Session.UseSeedling());
 
+    private int _waterUses;
+
     // Reveals a few cells where nothing can grow. If logic can't prove any more, it says so and nothing is spent.
     [RelayCommand(CanExecute = nameof(CanUseWater))]
     private void UseWater() {
+        // Water is too strong for One sun gardens.
+        if (Session.LevelGarden.Recipe.IsOneSun) {
+            Info = "Water doesn't work in One sun gardens.";
+            return;
+        }
+
+        _waterUses++;
         var result = Session.UseWater();
         if (result.Outcome == TapOutcome.Ignored) {
             Info = "Every empty cell is already marked.";
@@ -476,7 +488,7 @@ public sealed partial class GardenPageViewModel : ObservableObject {
     // Clears every ✕ the player placed, after asking: there's no undo. Revealed cells stay.
     [RelayCommand(CanExecute = nameof(CanRake))]
     private async Task RakeAsync() {
-        string message = "Every ✕ you placed is cleared. Cells the watering can and the Worm revealed stay, and so do your plants.";
+        string message = "Every ✕ you placed are cleared. Cells the watering can and the Worm revealed stay, and so do your plants.";
         if (IsHintOpen) {
             message += " The worm's note closes too.";
         }

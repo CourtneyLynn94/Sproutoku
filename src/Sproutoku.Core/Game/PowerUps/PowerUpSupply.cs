@@ -57,5 +57,5 @@ public sealed record PowerUpSupply(int Seedling, int Worm, int Water) {
     /// False for a supply that can't happen in play, such as a corrupted save with negative counts.
     /// </summary>
     public static bool IsValid(PowerUpSupply? supply) =>
-        supply is { Seedling: >= 0, Worm: >= 0, Water: >= 0 };
+        supply is { Seedling: >= 0, Worm: >= 0 };
 }
