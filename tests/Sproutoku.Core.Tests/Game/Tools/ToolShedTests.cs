@@ -35,6 +35,20 @@ public class ToolShedTests {
     }
 
     [Fact]
+    public void ARewardGoes_ToTheToolWithFewest_TiesInTrayOrder() {
+        Assert.Equal(ShedTool.Worm, new ToolShed(Seedling: 3, Worm: 1, Water: 2).NextReward);
+        Assert.Equal(ShedTool.Seedling, ToolShed.NewPlayer.NextReward);
+        Assert.Equal(ShedTool.Water, new ToolShed(ToolShed.Max, ToolShed.Max, ToolShed.Max - 1).NextReward);
+        Assert.Null(new ToolShed(ToolShed.Max, ToolShed.Max, ToolShed.Max).NextReward);
+    }
+
+    [Fact]
+    public void Adding_GivesOneMoreOfThatToolOnly_UpToTheMost() {
+        Assert.Equal(new ToolShed(3, 4, 3), ToolShed.NewPlayer.Add(ShedTool.Worm));
+        Assert.Throws<InvalidOperationException>(() => new ToolShed(0, ToolShed.Max, 0).Add(ShedTool.Worm));
+    }
+
+    [Fact]
     public void AShed_IsValid_OnlyWithCountsFromNoneToTheMost() {
         Assert.True(ToolShed.IsValid(ToolShed.NewPlayer));
         Assert.True(ToolShed.IsValid(new ToolShed(0, 0, 0)));

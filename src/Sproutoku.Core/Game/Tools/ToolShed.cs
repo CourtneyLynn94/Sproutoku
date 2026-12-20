@@ -45,6 +45,32 @@ public sealed record ToolShed(int Seedling, int Worm, int Water) {
     public bool Has(ShedTool tool) => this[tool] > 0;
 
     /// <summary>
+    /// The tool a reward goes to: the one the player has fewest of, with ties going in tray order (Seedling, Worm, Water).
+    /// Null when the shed holds the most it can of every tool, so a reward adds nothing.
+    /// </summary>
+    public ShedTool? NextReward {
+        get {
+            var fewest = Enum.GetValues<ShedTool>().MinBy(candidate => this[candidate]);
+            return this[fewest] < Max ? fewest : null;
+        }
+    }
+
+    /// <summary>
+    /// The shed with one more of a tool. Throws if it already holds the most it can.
+    /// </summary>
+    public ToolShed Add(ShedTool tool) {
+        if (this[tool] >= Max) {
+            throw new InvalidOperationException($"The shed already holds {Max} {tool}.");
+        }
+
+        return tool switch {
+            ShedTool.Seedling => this with { Seedling = Seedling + 1 },
+            ShedTool.Worm => this with { Worm = Worm + 1 },
+            _ => this with { Water = Water + 1 },
+        };
+    }
+
+    /// <summary>
     /// The shed with one fewer of a tool. Throws if there are none left.
     /// </summary>
     public ToolShed Spend(ShedTool tool) {
