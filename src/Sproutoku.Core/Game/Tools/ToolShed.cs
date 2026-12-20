@@ -86,7 +86,7 @@ public sealed record ToolShed(int Seedling, int Worm, int Water) {
     /// </summary>
     public ToolShed Add(ShedTool tool) {
         if (this[tool] >= Max) {
-            throw new InvalidOperationException($"The shed already holds {Max} {tool}.");
+            throw new InvalidOperationException($"The shed already holds {Max} {tool.Name(Max)}.");
         }
 
         return tool switch {

@@ -196,7 +196,7 @@ public class GameSaveTests {
 
     [Fact]
     public void FromJson_Version3Save_KeepsItsBoard_ButStartsTheShedOver() {
-        // Before version 4, Tools was one garden's own shed.
+        // Before version 4, the save held one garden's own tool count.
         var board = Board.Start(Level2).ToggleMark(WrongCell(Level2));
         string json = (GameSave.From(2, board, new ToolShed(0, 1, 0)) with { Version = 3 }).ToJson();
 
@@ -210,8 +210,8 @@ public class GameSaveTests {
     }
 
     [Fact]
-    public void Json_KeepsTheTools() {
-        var save = GameSave.From(2, Board.Start(Level2), new ToolShed(0, 1, 0));
+    public void Json_KeepsTheShed() {
+        var save = GameSave.From(2, Board.Start(Level2), new ToolShed(0, 1, 0), usedShedTool: true);
 
         Assert.Equal(save, GameSave.FromJson(save.ToJson()));
     }

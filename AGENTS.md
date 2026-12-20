@@ -46,6 +46,7 @@ plants never touch, not even diagonally. Gardens are N×N with N beds.
 - Home, the garden, the Journal and the end screens don't scroll, by design; only Settings and How to play may. How large system text fits them is decided with the cozy UI (#131).
 - Seedlings grow the plant of a random bed without one; Water reveals random empty cells and is allowed to use the answer to pick them. Both are deliberately random and not limited to what logic can prove. Only the Worm follows logic.
 - Tool randomness uses `Random.Shared`: unlike gardens, it doesn't need to be the same for every player.
+- Tool names live on their tool classes (Name, PluralName, ShelfLabel). The Water button's tool is the Watering Can in messages; its button says Water to fit.
 
 ## Please do flag
 - Game rules or state changes in App code that belong in `Sproutoku.Core`.

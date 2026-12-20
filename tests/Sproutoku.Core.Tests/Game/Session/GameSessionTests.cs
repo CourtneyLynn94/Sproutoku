@@ -785,7 +785,7 @@ public class GameSessionTests {
     #endregion
 
     [Fact]
-    public void ANewGame_HasTheStartingTools() {
+    public void ANewGame_HasANewPlayersShed() {
         Assert.Equal(ToolShed.NewPlayer, NewGame().Shed);
     }
 
@@ -801,7 +801,7 @@ public class GameSessionTests {
     }
 
     [Fact]
-    public void Tools_AreSaved_AndResumed() {
+    public void TheShed_IsSaved_AndResumed() {
         var session = GameWithOneWormLeft();
 
         Assert.Equal(1, session.Shed.Worm);
