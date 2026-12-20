@@ -178,6 +178,10 @@ public sealed partial class GardenPageViewModel : ObservableObject {
                 $"Mistakes: {board.Mistakes}\n" +
                 $"Beds: {board.Size}";
 
+            if (Session.Reward is { IsEarned: true } reward) {
+                stats += $"\n\n{RewardText(reward)}";
+            }
+
             await _dialogs.AlertAsync("Garden complete", stats, extra ? $"Back to Garden {Session.Level}" : "Next garden");
 
             if (extra) {
@@ -493,6 +497,14 @@ public sealed partial class GardenPageViewModel : ObservableObject {
 
     private string ToolDescription(string name, ShedTool tool) =>
         _session is null ? name : $"{name}, {Session.Shed[tool]} left";
+
+    // Flawless garden: no mistakes and no tools. One Worm joins your shed.
+    private static string RewardText(ShedReward reward) {
+        string added = reward.Added is [var tool]
+            ? $"One {tool} joins your shed."
+            : "Your shed is full, so nothing was added.";
+        return $"Flawless garden: no mistakes and no tools. {added}";
+    }
     #endregion
 
     #region Journal
