@@ -1,4 +1,6 @@
 using Sproutoku.Core.Game.Levels;
+using Sproutoku.Core.Game.Saving;
+using Sproutoku.Core.Gardens.Solving;
 
 namespace Sproutoku.Core.Tests.Game.Session;
 
@@ -596,65 +598,262 @@ public class GameSessionTests {
     }
     #endregion
 
-    #region Power-ups
+    #region Tools
     // A game whose level has only one Worm left, as if one had been used.
     private static GameSession GameWithOneWormLeft() =>
-        GameSession.Resume(NewGame().ToSave() with { PowerUps = new PowerUpSupply(0, 1, 0) });
+        GameSession.Resume(NewGame().ToSave() with { Shed = new ToolShed(0, 1, 0) });
 
+    // A game on a level's fresh garden with a given shed. Level 7 is the intro's first Medium garden, level 3 its first Easy one.
+    private static GameSession GameAt(int level, ToolShed shed) =>
+        GameSession.Resume(GameSave.From(level, GardenLevels.ForLevel(level).Start(), shed));
+
+    #region Rewards
     [Fact]
-    public void ANewGame_HasTheStartingPowerUps() {
-        Assert.Equal(PowerUpSupply.Starting, NewGame().PowerUps);
-    }
-
-    [Fact]
-    public void APowerUp_CanBeUsed_OnlyWithOneLeft_AndBeforeTheGardenEnds() {
-        var session = GameWithOneWormLeft();
-
-        Assert.True(session.CanUse(PowerUp.Worm));
-        Assert.False(session.CanUse(PowerUp.Seedling));
+    public void AFlawlessMediumGarden_AddsOneTool_ToTheToolWithFewest() {
+        var session = GameAt(7, new ToolShed(3, 1, 3));
+        Assert.Equal(DifficultyGrade.Medium, session.LevelGarden.Garden.Grade);
 
         Solve(session);
-        Assert.False(session.CanUse(PowerUp.Worm));
+
+        Assert.NotNull(session.Reward);
+        Assert.True(session.Reward.Flawless);
+        Assert.Equal([ShedTool.Worm], session.Reward.Added);
+        Assert.Equal(new ToolShed(3, 2, 3), session.Shed);
+        Assert.Equal(new ToolShed(3, 2, 3), session.ToSave().Shed); // Saved straight away.
     }
 
     [Fact]
-    public void PowerUps_AreSaved_AndResumed() {
+    public void AFlawlessGarden_WithAFullShed_AddsNothing_ButStillCounts() {
+        var full = new ToolShed(ToolShed.Max, ToolShed.Max, ToolShed.Max);
+        var session = GameAt(7, full);
+
+        Solve(session);
+
+        Assert.NotNull(session.Reward);
+        Assert.True(session.Reward.IsEarned);
+        Assert.Empty(session.Reward.Added);
+        Assert.Equal(1, session.Reward.Missed);
+        Assert.Equal(full, session.Shed);
+    }
+
+    [Fact]
+    public void AGardenWithAMistake_EarnsNothing() {
+        var session = GameAt(7, ToolShed.NewPlayer);
+        session.Plant(WrongCells(session.Board.Puzzle).First());
+
+        Solve(session);
+
+        Assert.Equal(ShedReward.None, session.Reward);
+        Assert.Equal(ToolShed.NewPlayer, session.Shed);
+    }
+
+    [Fact]
+    public void AGardenWhereAToolWasUsed_EarnsNothing_EvenAfterReopening() {
+        var session = GameAt(7, ToolShed.NewPlayer);
+        session.UseWater();
+
+        var reopened = GameSession.Resume(session.ToSave());
+        Solve(reopened);
+
+        Assert.Equal(ShedReward.None, reopened.Reward);
+        Assert.Equal(new ToolShed(3, 3, 2), reopened.Shed);
+    }
+
+    [Fact]
+    public void UnlimitedTools_StillCountAsUsed() {
+        var session = GameAt(7, ToolShed.NewPlayer);
+        session.UnlimitedTools = true;
+        Assert.NotNull(session.UseWorm());
+        session.ApplyHint();
+
+        Solve(session);
+
+        Assert.Equal(ShedReward.None, session.Reward);
+    }
+
+    [Fact]
+    public void AnEasyGarden_EarnsNothing_EvenFlawless() {
+        var session = GameAt(3, ToolShed.NewPlayer);
+        Assert.Equal(DifficultyGrade.Easy, session.LevelGarden.Garden.Grade);
+
+        Solve(session);
+
+        Assert.Equal(ShedReward.None, session.Reward);
+    }
+
+    [Fact]
+    public void AnExtraGarden_EarnsNothing() {
+        var session = GameAt(7, ToolShed.NewPlayer);
+        session.PlayExtraGarden(ExtraGarden());
+
+        Solve(session);
+
+        Assert.Equal(ShedReward.None, session.Reward);
+        Assert.Equal(ToolShed.NewPlayer, session.Shed);
+    }
+
+    [Fact]
+    public void ALevelsUsedTool_WaitsWithItsBoard_DuringAnExtraGarden() {
+        var session = GameAt(7, ToolShed.NewPlayer);
+        session.UseWater();
+        session.PlayExtraGarden(ExtraGarden());
+        Assert.True(session.ToSave().UsedShedTool); // The level's save keeps its own flag.
+
+        Solve(session);
+        session.TryAdvance();
+        Solve(session);
+
+        Assert.Equal(ShedReward.None, session.Reward);
+    }
+
+    [Fact]
+    public void TryAgain_StartsAFreshBoard_ThatCanBeFlawless() {
+        var session = GameAt(7, ToolShed.NewPlayer);
+        Lose(session);
+        session.TryRestart();
+
+        Solve(session);
+
+        Assert.NotNull(session.Reward);
+        Assert.True(session.Reward.Flawless);
+    }
+
+    [Fact]
+    public void AHardGarden_EarnsOneTool_EvenWithAMistake() {
+        var session = GameAt(30, ToolShed.NewPlayer);
+        Assert.Equal(GardenTier.Hard, session.LevelGarden.Recipe.Tier);
+        session.Plant(WrongCells(session.Board.Puzzle).First());
+
+        Solve(session);
+
+        Assert.NotNull(session.Reward);
+        Assert.Equal(GardenTier.Hard, session.Reward.Tier);
+        Assert.False(session.Reward.Flawless);
+        Assert.Equal([ShedTool.Seedling], session.Reward.Added);
+        Assert.Equal(new ToolShed(4, 3, 3), session.Shed);
+    }
+
+    [Fact]
+    public void AFlawlessHardGarden_EarnsBothRewards() {
+        var session = GameAt(30, new ToolShed(3, 1, 3));
+
+        Solve(session);
+
+        Assert.NotNull(session.Reward);
+        Assert.True(session.Reward.Flawless);
+        Assert.Equal([ShedTool.Worm, ShedTool.Worm], session.Reward.Added); // Each goes to the tool with fewest at that moment.
+        Assert.Equal(new ToolShed(3, 3, 3), session.Shed);
+    }
+
+    [Fact]
+    public void ASuperHardGarden_EarnsTwoTools_AndThreeWhenFlawless() {
+        var helped = GameAt(50, ToolShed.NewPlayer);
+        Assert.Equal(GardenTier.SuperHard, helped.LevelGarden.Recipe.Tier);
+        helped.UseWater();
+        Solve(helped);
+
+        var flawless = GameAt(50, ToolShed.NewPlayer);
+        Solve(flawless);
+
+        Assert.NotNull(helped.Reward);
+        Assert.Equal(ShedReward.ForSuperHard, helped.Reward.Added.Count);
+        Assert.NotNull(flawless.Reward);
+        Assert.Equal(ShedReward.ForSuperHard + ShedReward.ForFlawless, flawless.Reward.Added.Count);
+        Assert.Equal(new ToolShed(4, 4, 4), flawless.Shed);
+    }
+
+    [Fact]
+    public void AHardGardensRewards_ThatDontFit_AreCountedAsMissed() {
+        var session = GameAt(30, new ToolShed(ToolShed.Max, ToolShed.Max, ToolShed.Max - 1));
+
+        Solve(session); // Flawless: two tools, but only one fits.
+
+        Assert.NotNull(session.Reward);
+        Assert.Equal([ShedTool.Water], session.Reward.Added);
+        Assert.Equal(1, session.Reward.Missed);
+    }
+
+    [Fact]
+    public void ANewGarden_ClearsTheLastReward() {
+        var session = GameAt(7, ToolShed.NewPlayer);
+        Solve(session);
+
+        session.TryAdvance();
+
+        Assert.Null(session.Reward);
+    }
+    #endregion
+
+    [Fact]
+    public void ANewGame_HasANewPlayersShed() {
+        Assert.Equal(ToolShed.NewPlayer, NewGame().Shed);
+    }
+
+    [Fact]
+    public void ATool_CanBeUsed_OnlyWithOneLeft_AndBeforeTheGardenEnds() {
         var session = GameWithOneWormLeft();
 
-        Assert.Equal(1, session.PowerUps.Worm);
-        Assert.Equal(1, GameSession.Resume(session.ToSave()).PowerUps.Worm);
+        Assert.True(session.CanUse(ShedTool.Worm));
+        Assert.False(session.CanUse(ShedTool.Seedling));
+
+        Solve(session);
+        Assert.False(session.CanUse(ShedTool.Worm));
     }
 
     [Fact]
-    public void ANewGarden_RefillsThePowerUps() {
+    public void TheShed_IsSaved_AndResumed() {
         var session = GameWithOneWormLeft();
 
-        session.GoToLevel(2);
-
-        Assert.Equal(PowerUpSupply.Starting, session.PowerUps);
+        Assert.Equal(1, session.Shed.Worm);
+        Assert.Equal(1, GameSession.Resume(session.ToSave()).Shed.Worm);
     }
 
     [Fact]
-    public void TryAgain_RefillsThePowerUps() {
+    public void ANewGarden_DoesntRefillTheShed() {
+        var session = GameWithOneWormLeft();
+
+        Solve(session);
+        session.TryAdvance();
+        Assert.Equal(new ToolShed(0, 1, 0), session.Shed);
+
+        session.GoToLevel(5);
+        Assert.Equal(new ToolShed(0, 1, 0), session.Shed);
+    }
+
+    [Fact]
+    public void TryAgain_DoesntRefillTheShed() {
         var session = GameWithOneWormLeft();
         Lose(session);
 
         session.TryRestart();
 
-        Assert.Equal(PowerUpSupply.Starting, session.PowerUps);
+        Assert.Equal(new ToolShed(0, 1, 0), session.Shed);
     }
 
     [Fact]
-    public void AnExtraGarden_HasItsOwnPowerUps_AndTheLevelsWait() {
+    public void AnExtraGarden_UsesTheSameShed() {
         var session = GameWithOneWormLeft();
 
         session.PlayExtraGarden(ExtraGarden());
-        Assert.Equal(PowerUpSupply.Starting, session.PowerUps);
-        Assert.Equal(1, session.ToSave().PowerUps?.Worm); // Saving keeps the level's supply.
+        Assert.Equal(1, session.Shed.Worm);
+
+        Assert.NotNull(session.UseWorm());
+        session.ApplyHint();
+        Assert.Equal(0, session.ToSave().Shed?.Worm); // The level's save keeps the shed as it is now.
 
         Solve(session);
         session.TryAdvance();
-        Assert.Equal(1, session.PowerUps.Worm);
+        Assert.Equal(0, session.Shed.Worm);
+    }
+
+    [Fact]
+    public void StartingOver_GivesTheShedANewPlayerHas() {
+        var session = GameWithOneWormLeft();
+
+        session.StartOver(GardenLevels.ForLevel(1));
+
+        Assert.Equal(1, session.Level);
+        Assert.Equal(ToolShed.NewPlayer, session.Shed);
     }
 
     #region Worm helper
@@ -663,19 +862,19 @@ public class GameSessionTests {
         var session = NewGame();
 
         Assert.NotNull(session.UseWorm());
-        Assert.Equal(PowerUpSupply.Starting.Worm - 1, session.PowerUps.Worm);
+        Assert.Equal(ToolShed.NewPlayer.Worm - 1, session.Shed.Worm);
     }
 
     [Fact]
     public void UseWorm_WithNoneLeft_GivesNothing() {
         var session = NewGame();
-        session.UseWorm();
-        session.ApplyHint();
-        session.UseWorm();
-        session.ApplyHint();
+        for (int i = 0; i < ToolShed.NewPlayer.Worm; i++) {
+            session.UseWorm();
+            session.ApplyHint();
+        }
 
         Assert.Null(session.UseWorm());
-        Assert.Equal(0, session.PowerUps.Worm);
+        Assert.Equal(0, session.Shed.Worm);
     }
 
     [Fact]
@@ -684,7 +883,7 @@ public class GameSessionTests {
         Solve(session);
 
         Assert.Null(session.UseWorm());
-        Assert.Equal(PowerUpSupply.Starting.Worm, session.PowerUps.Worm);
+        Assert.Equal(ToolShed.NewPlayer.Worm, session.Shed.Worm);
     }
 
     [Fact]
@@ -707,8 +906,8 @@ public class GameSessionTests {
             session.ApplyHint();
         }
 
-        Assert.Equal(PowerUpSupply.Starting.Worm, session.PowerUps.Worm);
-        Assert.Equal(PowerUpSupply.Starting.Worm, session.ToSave().PowerUps?.Worm);
+        Assert.Equal(ToolShed.NewPlayer.Worm, session.Shed.Worm);
+        Assert.Equal(ToolShed.NewPlayer.Worm, session.ToSave().Shed?.Worm);
     }
 
     [Fact]
@@ -771,7 +970,7 @@ public class GameSessionTests {
         var first = session.UseWorm();
 
         Assert.Same(first, session.UseWorm());
-        Assert.Equal(PowerUpSupply.Starting.Worm - 1, session.PowerUps.Worm);
+        Assert.Equal(ToolShed.NewPlayer.Worm - 1, session.Shed.Worm);
     }
 
     [Fact]
@@ -864,7 +1063,7 @@ public class GameSessionTests {
 
         Assert.Same(hint, session.UseWorm());
         Assert.True(session.IsHintFocused);
-        Assert.Equal(PowerUpSupply.Starting.Worm - 1, session.PowerUps.Worm);
+        Assert.Equal(ToolShed.NewPlayer.Worm - 1, session.Shed.Worm);
 
         session.UnfocusHint();
         session.FocusHint();
@@ -955,7 +1154,7 @@ public class GameSessionTests {
         var planted = Assert.Single(CellsIn(session, CellState.Planted));
         Assert.True(session.Board.Puzzle.IsSolutionCell(planted));
         Assert.Equal(session.Board.StartingSuns, session.Board.SunsLeft);
-        Assert.Equal(PowerUpSupply.Starting.Seedling - 1, session.PowerUps.Seedling);
+        Assert.Equal(ToolShed.NewPlayer.Seedling - 1, session.Shed.Seedling);
     }
 
     [Fact]
@@ -980,7 +1179,7 @@ public class GameSessionTests {
         Assert.Equal(WateringCanTool.MaxCells, revealed.Count);
         Assert.All(revealed, cell => Assert.False(session.Board.Puzzle.IsSolutionCell(cell)));
         Assert.Equal(TapOutcome.Ignored, SingleTap(session, revealed[0]).Outcome);
-        Assert.Equal(PowerUpSupply.Starting.Water - 1, session.PowerUps.Water);
+        Assert.Equal(ToolShed.NewPlayer.Water - 1, session.Shed.Water);
     }
 
     [Fact]
@@ -992,7 +1191,7 @@ public class GameSessionTests {
         }
 
         Assert.Equal(TapOutcome.Ignored, session.UseWater().Outcome);
-        Assert.Equal(PowerUpSupply.Starting.Water, session.PowerUps.Water);
+        Assert.Equal(ToolShed.NewPlayer.Water, session.Shed.Water);
     }
     #endregion
 

@@ -2,7 +2,7 @@ using Sproutoku.Core.Game.Boards;
 using Sproutoku.Core.Gardens.Puzzles;
 using Sproutoku.Core.Gardens.Solving;
 
-namespace Sproutoku.Core.Game.PowerUps;
+namespace Sproutoku.Core.Game.Tools;
 
 /// <summary>
 /// One Worm hint: the next step, shown more than told.
@@ -48,6 +48,17 @@ public sealed record WormHint(
 /// It never peeks at the answer; a ✕ the next step proves wrong is called out in that hint.
 /// </summary>
 public static class WormHelperTool {
+    /// <summary>
+    /// What the player calls it in messages.
+    /// </summary>
+    public const string Name = "Worm";
+    public const string PluralName = "Worms";
+
+    /// <summary>
+    /// Its label on the tool shelf, short enough for a small button.
+    /// </summary>
+    public const string ShelfLabel = Name;
+
     // The ways a plant on one cell rules out another, in the order the Worm explains them: lines first, then beds, then touching.
     private enum BlockWay {
         SameRow,
@@ -140,8 +151,8 @@ public static class WormHelperTool {
                 var area = step.Areas[0];
                 string cell = step.Plants[0].Label;
                 return area.Kind == AreaKind.Bed
-                    ? $"{Name(area)} has only one cell left for a plant: {cell}."
-                    : $"Only one cell left in {Name(area)} for a plant: {cell}.";
+                    ? $"{AreaName(area)} has only one cell left for a plant: {cell}."
+                    : $"Only one cell left in {AreaName(area)} for a plant: {cell}.";
             }
 
             case Technique.BedsFillLines:
@@ -149,7 +160,7 @@ public static class WormHelperTool {
 
             case Technique.LinesFillBeds:
                 return beds.Count == 1
-                    ? $"Every open cell in {Lines(lines)} is {Name(beds[0])}. Rule out {Name(beds[0])}'s other cells."
+                    ? $"Every open cell in {Lines(lines)} is {AreaName(beds[0])}. Rule out {AreaName(beds[0])}'s other cells."
                     : $"Every open cell in {Lines(lines)} is {Beds(beds, "or")}. Rule out their other cells.";
 
             default:
@@ -160,7 +171,7 @@ public static class WormHelperTool {
     // "A plant on E3 would touch all of row 2's remaining cells. Rule it out."
     // When the cell blocks them in mixed ways, a shared bed is called out: it's the one reason a dimmed board doesn't show.
     private static string WouldStarveText(Puzzle puzzle, Area area, IReadOnlyList<Cell> open, Cell blocker) {
-        string name = Name(area);
+        string name = AreaName(area);
         var shared = SharedWay(puzzle, blocker, open);
         string text = $"A plant on {blocker.Label} would {(shared is { } way ? Verb(puzzle, way, blocker) : "block")} all of {name}'s remaining cells.";
 
@@ -246,14 +257,14 @@ public static class WormHelperTool {
     }
 
     // "Sand", "row 3", "column B".
-    private static string Name(Area area) => area.Kind switch {
+    private static string AreaName(Area area) => area.Kind switch {
         AreaKind.Row => $"row {Cell.RowLabel(area.Index)}",
         AreaKind.Column => $"column {Cell.ColumnLabel(area.Index)}",
         _ => BedNames.For(area.Index),
     };
 
     // "Sand", "Sand and Moss", "Sand, Moss and Clay" (or "or").
-    private static string Beds(List<Area> beds, string joiner) => Join(beds.Select(Name), joiner);
+    private static string Beds(List<Area> beds, string joiner) => Join(beds.Select(AreaName), joiner);
 
     // "row 3", "rows 2 and 4", "columns A, C and E".
     private static string Lines(List<Area> lines) {

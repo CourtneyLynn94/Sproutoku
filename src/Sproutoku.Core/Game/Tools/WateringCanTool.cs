@@ -1,7 +1,7 @@
 using Sproutoku.Core.Game.Boards;
 using Sproutoku.Core.Gardens.Puzzles;
 
-namespace Sproutoku.Core.Game.PowerUps;
+namespace Sproutoku.Core.Game.Tools;
 
 /// <summary>
 /// Which cells the watering can reveals: up to <see cref="MaxCells"/> random cells that hold no plant.
@@ -10,6 +10,17 @@ namespace Sproutoku.Core.Game.PowerUps;
 /// so watering again and again doesn't just cross off rows and beds the way the Worm does.
 /// </summary>
 public static class WateringCanTool {
+    /// <summary>
+    /// What the player calls it in messages.
+    /// </summary>
+    public const string Name = "Watering Can";
+    public const string PluralName = "Watering Cans";
+
+    /// <summary>
+    /// Its label on the tool shelf, short enough for a small button.
+    /// </summary>
+    public const string ShelfLabel = "Water";
+
     /// <summary>
     /// The most cells one watering reveals.
     /// </summary>

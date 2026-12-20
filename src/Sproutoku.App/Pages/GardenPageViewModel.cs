@@ -3,7 +3,7 @@ using CommunityToolkit.Mvvm.Input;
 using Sproutoku.App.Services;
 using Sproutoku.Core.Game.Boards;
 using Sproutoku.Core.Game.Levels;
-using Sproutoku.Core.Game.PowerUps;
+using Sproutoku.Core.Game.Tools;
 using Sproutoku.Core.Game.Session;
 using System.Diagnostics;
 using Cell = Sproutoku.Core.Gardens.Puzzles.Cell;
@@ -110,9 +110,10 @@ public sealed partial class GardenPageViewModel : ObservableObject {
         // The old garden can still be played while the level grows, and any save it makes is erased here too.
         if (eraseProgress) {
             _gameStorage.ResetProgress();
+            Session.StartOver(levelGarden);
+        } else {
+            Session.GoToLevel(levelGarden);
         }
-
-        Session.GoToLevel(levelGarden);
 #if DEBUG
         ShowNewGarden($"{GardenInfo()} · {timer.ElapsedMilliseconds} ms");
 #else
@@ -177,7 +178,10 @@ public sealed partial class GardenPageViewModel : ObservableObject {
                 $"Mistakes: {board.Mistakes}\n" +
                 $"Beds: {board.Size}";
 
-            await _dialogs.AlertAsync("Garden complete", stats, extra ? $"Back to Garden {Session.Level}" : "Next garden");
+            // Every grown garden gets a cheer; one that earned tools cheers for those.
+            string cheer = Session.Reward is { IsEarned: true } reward ? RewardText(reward) : GardenCheer(board);
+
+            await _dialogs.AlertAsync("Garden complete", $"{cheer}\n\n{stats}", extra ? $"Back to Garden {Session.Level}" : "Next garden");
 
             if (extra) {
                 if (Session.TryAdvance()) {
@@ -201,6 +205,112 @@ public sealed partial class GardenPageViewModel : ObservableObject {
         if (Session.TryRestart()) {
             ShowNewGarden("A fresh start");
         }
+    }
+
+    // The end screen's cheers. Each kind of garden has a few wordings, picked at random,
+    // and the last one shown is never picked again straight away, so the cheer stays fresh.
+    private string? _lastCheer;
+
+    // A grown garden that earned nothing still gets a cheer, a gentler one if it took a wilt or two.
+    private string GardenCheer(Board board) => PickOne(board.Mistakes > 0
+        ? [
+            "A wilt or two along the way, but every bed is blooming now!",
+            "Every gardener loses a sprout now and then. Look how this one turned out!",
+            "A few bumps in the soil, and still a garden in full bloom!",
+            "The wilts are already composting into next season. Lovely work!",
+        ]
+        : [
+            "Every bed has its plant. Your garden is growing beautifully!",
+            "All grown! The butterflies have already found it.",
+            "Another garden in bloom! Nicely done.",
+            "Look at that, every plant in its place!",
+            "The garden is complete, and the sun is smiling on it!",
+            "A garden well grown! The worms approve.",
+            "Every seed found its spot. Lovely work!",
+            "Bloom, bloom, bloom! What a garden.",
+        ]);
+
+    // A headline for how the garden was grown, then what joined the shed.
+    private string RewardText(ShedReward reward) => $"{RewardHeadline(reward)} {RewardForShed(reward)}";
+
+    private string RewardHeadline(ShedReward reward) => PickOne((reward.Tier, reward.Flawless) switch {
+        (GardenTier.SuperHard, true) => [
+            "A flawless Super hard garden! Not one wilt, not one tool. The whole garden is cheering for you.",
+            "Super hard, and not a single wilt! That's master gardener work.",
+            "Flawless and Super hard! Even the old oak is impressed.",
+        ],
+        (GardenTier.SuperHard, false) => [
+            "You grew a Super hard garden! Every bed is in full bloom.",
+            "A Super hard garden, grown! The bees can't stop buzzing about you.",
+            "Super hard, and you saw it through! That's one tough garden, blooming.",
+        ],
+        (GardenTier.Hard, true) => [
+            "A Hard garden, grown flawlessly! Not one wilt, not one tool.",
+            "Hard and flawless! That garden never stood a chance.",
+            "Not a single wilt in a Hard garden! Your green thumb is glowing.",
+        ],
+        (GardenTier.Hard, false) => [
+            "You tamed a Hard garden! Look at it bloom.",
+            "A Hard garden, grown! Your green thumb is showing.",
+            "That Hard garden put up a fight, and you won!",
+        ],
+        _ => [
+            "A flawless garden! Not one wilt, not one tool, all on your own.",
+            "Flawless! Every plant grew right where you put it.",
+            "Not one wilt, not one tool! The garden grew just for you.",
+        ],
+    });
+
+    private static string RewardForShed(ShedReward reward) {
+        if (reward.Added.Count == 0) {
+            return "Your shed is full to the rafters, so nothing more fits. Use a tool or two to make room for the next reward.";
+        }
+
+        var kinds = reward.Added.Distinct().Order().ToArray();
+        string added = kinds is [var tool]
+            ? ToolArrives(tool, reward.Added.Count)
+            : $"{Capitalized(JoinWithAnd(kinds.Select(kind => Amount(kind, reward.Added.Count(earned => earned == kind)))))} are tucked into your shed.";
+        return reward.Missed > 0 ? $"{added} Your shed is bursting, so the rest stayed out in the garden." : added;
+    }
+
+    // "A Worm wriggles into your shed." "Two Seedlings sprout in your shed." "A shiny new Watering Can is left in your shed."
+    private static string ToolArrives(ShedTool tool, int count) {
+        bool one = count == 1;
+        string amount = Capitalized(Amount(tool, count));
+        return tool switch {
+            ShedTool.Seedling => one ? $"A {tool.Name()} sprouts in your shed." : $"{amount} sprout in your shed.",
+            ShedTool.Worm => one ? $"A {tool.Name()} wriggles into your shed." : $"{amount} wriggle into your shed.",
+            _ => one ? $"A shiny new {tool.Name()} is left in your shed." : $"{Capitalized(NumberWord(count))} shiny new {tool.Name(count)} are left in your shed.",
+        };
+    }
+
+    // "one Worm", "two Seedlings", "one Watering Can".
+    private static string Amount(ShedTool tool, int count) => $"{NumberWord(count)} {tool.Name(count)}";
+
+    private static string NumberWord(int count) => count switch {
+        1 => "one",
+        2 => "two",
+        3 => "three",
+        _ => count.ToString(),
+    };
+
+    // "A", "A and B", "A, B and C".
+    private static string JoinWithAnd(IEnumerable<string> items) {
+        var list = items.ToArray();
+        return list.Length == 1 ? list[0] : $"{string.Join(", ", list[..^1])} and {list[^1]}";
+    }
+
+    private static string Capitalized(string text) => char.ToUpperInvariant(text[0]) + text[1..];
+
+    // A random option, never the cheer shown last time.
+    private string PickOne(string[] options) {
+        var fresh = options.Where(option => option != _lastCheer).ToArray();
+        if (fresh.Length == 0) {
+            fresh = options;
+        }
+
+        _lastCheer = fresh[Random.Shared.Next(fresh.Length)];
+        return _lastCheer;
     }
     #endregion
 
@@ -430,17 +540,21 @@ public sealed partial class GardenPageViewModel : ObservableObject {
 
     #region Tool shelf
     // Each tool shows its name and count (∞ with the dev option); a tool works when there's one left and the garden isn't over.
-    public string SeedlingText => ToolText("Seedling", PowerUp.Seedling);
-    public string WormText => ToolText("Worm", PowerUp.Worm);
-    public string WaterText => ToolText("Water", PowerUp.Water);
+    public string SeedlingText => ToolText(ShedTool.Seedling);
+    public string WormText => ToolText(ShedTool.Worm);
+    public string WaterText => ToolText(ShedTool.Water);
 
-    public string SeedlingDescription => ToolDescription("Seedling", PowerUp.Seedling);
-    public string WormDescription => ToolDescription("Worm", PowerUp.Worm);
-    public string WaterDescription => ToolDescription("Water", PowerUp.Water);
+    public string SeedlingDescription => ToolDescription(ShedTool.Seedling);
+    public string WormDescription => ToolDescription(ShedTool.Worm);
+    public string WaterDescription => ToolDescription(ShedTool.Water);
 
-    public bool CanUseSeedling => _session?.CanUse(PowerUp.Seedling) == true;
-    public bool CanUseWater => _session?.CanUse(PowerUp.Water) == true;
-    private bool CanUseWorm => _session?.CanUse(PowerUp.Worm) == true;
+    // The Rake is unlimited, so it has no count.
+    public string RakeText => RakeTool.ShelfLabel;
+    public string RakeDescription => $"{RakeTool.Name}, unlimited";
+
+    public bool CanUseSeedling => _session?.CanUse(ShedTool.Seedling) == true;
+    public bool CanUseWater => _session?.CanUse(ShedTool.Water) == true;
+    private bool CanUseWorm => _session?.CanUse(ShedTool.Worm) == true;
     private bool CanRake => _session?.CanRake == true;
 
     // The next step, focused on the board. With a hint already open, this focuses it again for free.
@@ -476,7 +590,7 @@ public sealed partial class GardenPageViewModel : ObservableObject {
     // Clears every ✕ the player placed, after asking: there's no undo. Revealed cells stay.
     [RelayCommand(CanExecute = nameof(CanRake))]
     private async Task RakeAsync() {
-        string message = "Every ✕ you placed is cleared. Cells the watering can and the Worm revealed stay, and so do your plants.";
+        string message = $"Every ✕ you placed is cleared. Cells the {WateringCanTool.Name} and the {WormHelperTool.Name} revealed stay, and so do your plants.";
         if (IsHintOpen) {
             message += " The worm's note closes too.";
         }
@@ -487,11 +601,12 @@ public sealed partial class GardenPageViewModel : ObservableObject {
         ShowResult(Session.Rake());
     }
 
-    private string ToolText(string name, PowerUp powerUp) =>
-        _session is null ? name : $"{name}\n{(Session.UnlimitedTools ? "∞" : Session.PowerUps[powerUp].ToString())}";
+    // The button shows the short shelf label; the screen reader says the tool's full name.
+    private string ToolText(ShedTool tool) =>
+        _session is null ? tool.ShelfLabel() : $"{tool.ShelfLabel()}\n{(Session.UnlimitedTools ? "∞" : Session.Shed[tool].ToString())}";
 
-    private string ToolDescription(string name, PowerUp powerUp) =>
-        _session is null ? name : $"{name}, {Session.PowerUps[powerUp]} left";
+    private string ToolDescription(ShedTool tool) =>
+        _session is null ? tool.Name() : $"{tool.Name()}, {Session.Shed[tool]} left";
     #endregion
 
     #region Journal

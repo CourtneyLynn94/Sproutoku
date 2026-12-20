@@ -32,14 +32,14 @@
                 LineBreakMode="WordWrap"
                 SemanticProperties.Description="{Binding WaterDescription}"
                 SemanticProperties.Hint="Reveals a few cells where nothing can grow."
-                ToolTipProperties.Text="Water: reveals a few cells where nothing can grow." />
+                ToolTipProperties.Text="Watering Can: reveals a few cells where nothing can grow." />
         <BoxView x:Name="Divider"
                  Color="{StaticResource Plank}" />
         <Button x:Name="RakeButton"
-                Text="Rake"
+                Text="{Binding RakeText}"
                 Command="{Binding RakeCommand}"
                 Padding="4"
-                SemanticProperties.Description="Rake, unlimited"
+                SemanticProperties.Description="{Binding RakeDescription}"
                 SemanticProperties.Hint="Clears every ✕ you placed. Revealed cells stay."
                 ToolTipProperties.Text="Rake: clears every ✕ you placed. Revealed cells stay." />
     </Grid>
