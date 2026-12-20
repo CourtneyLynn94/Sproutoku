@@ -172,7 +172,7 @@ public class GameSaveTests {
     public void Resume_GivesANewPlayersShed_ForAMissingOrBrokenOne(int? worms) {
         var save = GameSave.From(2, Board.Start(Level2), worms is { } count ? new ToolShed(0, count, 0) : null);
 
-        Assert.Equal(ToolShed.Starting, GameSave.Resume(save).Shed);
+        Assert.Equal(ToolShed.NewPlayer, GameSave.Resume(save).Shed);
     }
 
     [Fact]
@@ -206,7 +206,7 @@ public class GameSaveTests {
         Assert.Equal(GameSave.CurrentVersion, save.Version);
         Assert.Equal(board.CellsToText(), save.Cells);
         Assert.Null(save.Shed);
-        Assert.Equal(ToolShed.Starting, GameSave.Resume(save).Shed);
+        Assert.Equal(ToolShed.NewPlayer, GameSave.Resume(save).Shed);
     }
 
     [Fact]

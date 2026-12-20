@@ -1,7 +1,7 @@
 namespace Sproutoku.Core.Game.Tools;
 
 /// <summary>
-/// The counted tools. The Garden rake isn't one: it's an unlimited tool.
+/// The tools kept in the shed and counted. The Rake is a tool too, but it's unlimited and isn't kept in the shed.
 /// </summary>
 public enum ShedTool {
     /// <summary>
@@ -33,13 +33,13 @@ public sealed record ToolShed(int Seedling, int Worm, int Water) {
     /// <summary>
     /// What a new player's shed holds, and what Reset all progress puts back: three of each.
     /// </summary>
-    public static ToolShed Starting { get; } = new(Seedling: 3, Worm: 3, Water: 3);
+    public static ToolShed NewPlayer { get; } = new(Seedling: 3, Worm: 3, Water: 3);
 
     public int this[ShedTool tool] => tool switch {
         ShedTool.Seedling => Seedling,
         ShedTool.Worm => Worm,
         ShedTool.Water => Water,
-        _ => throw new ArgumentOutOfRangeException(nameof(tool), tool, "Not a tool."),
+        _ => throw new ArgumentOutOfRangeException(nameof(tool), tool, "Not a shed tool."),
     };
 
     public bool Has(ShedTool tool) => this[tool] > 0;

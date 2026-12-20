@@ -4,7 +4,7 @@ using Sproutoku.Core.Game.Saving;
 namespace Sproutoku.App.Services;
 
 /// <summary>
-/// Keeps what the player has earned by playing: the current garden and level now, tools and collections later.
+/// Keeps what the player has earned by playing: the current garden, its level and the tool shed now; collections later.
 /// It all lives in its own Preferences container, so a progress reset never touches the player's settings, which live in the default one.
 /// Every call is wrapped, so a storage problem never stops the game; progress just isn't saved.
 /// </summary>

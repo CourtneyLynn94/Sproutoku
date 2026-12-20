@@ -4,7 +4,7 @@ public class ToolShedTests {
     [Fact]
     public void ANewPlayersShed_HoldsThreeOfEach_AndAtMostFive() {
         Assert.Equal(5, ToolShed.Max);
-        Assert.Equal(new ToolShed(Seedling: 3, Worm: 3, Water: 3), ToolShed.Starting);
+        Assert.Equal(new ToolShed(Seedling: 3, Worm: 3, Water: 3), ToolShed.NewPlayer);
     }
 
     [Fact]
@@ -36,7 +36,7 @@ public class ToolShedTests {
 
     [Fact]
     public void AShed_IsValid_OnlyWithCountsFromNoneToTheMost() {
-        Assert.True(ToolShed.IsValid(ToolShed.Starting));
+        Assert.True(ToolShed.IsValid(ToolShed.NewPlayer));
         Assert.True(ToolShed.IsValid(new ToolShed(0, 0, 0)));
         Assert.True(ToolShed.IsValid(new ToolShed(ToolShed.Max, ToolShed.Max, ToolShed.Max)));
         Assert.False(ToolShed.IsValid(new ToolShed(0, -1, 0)));

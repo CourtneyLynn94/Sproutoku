@@ -10,7 +10,7 @@ namespace Sproutoku.Core.Game.Saving;
 /// Where a game picks up: the level, its board, and the player's tool shed.
 /// </summary>
 public sealed record ResumePoint(LevelGarden Garden, Board Board) {
-    public ToolShed Shed { get; init; } = ToolShed.Starting;
+    public ToolShed Shed { get; init; } = ToolShed.NewPlayer;
 }
 
 /// <summary>
@@ -27,7 +27,7 @@ public sealed record GameSave(int Version,
     /// <summary>
     /// Bump this when the save format changes.
     /// 3: the save holds its garden's fingerprint, so a board only restores onto the garden it was played on.
-    /// 4: Shed is the player's tool shed, carried through every garden, not one garden's own shed.
+    /// 4: Shed is the player's tool shed, carried through every garden, not one garden's own count.
     /// Version 1 and 2 saves keep their level but not their board; version 3 saves keep their board but start the shed over. Other versions are ignored.
     /// </summary>
     public const int CurrentVersion = 4;
@@ -77,7 +77,7 @@ public sealed record GameSave(int Version,
             return new ResumePoint(first, first.Start());
         }
 
-        var shed = ToolShed.IsValid(save.Shed) ? save.Shed! : ToolShed.Starting;
+        var shed = ToolShed.IsValid(save.Shed) ? save.Shed! : ToolShed.NewPlayer;
         var garden = GardenLevels.ForLevel(save.Level);
 
         // A board only restores onto the garden it was played on. If an update changed this level's garden, it starts fresh.

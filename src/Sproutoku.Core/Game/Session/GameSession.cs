@@ -78,7 +78,7 @@ public sealed class GameSession {
     public bool UnlimitedTools { get; set; }
 
     /// <summary>
-    /// True if a tool can be used now: there's one left (or Tools are unlimited) and the garden isn't over.
+    /// True if a tool can be used now: there's one left (or the Unlimited tools option is on) and the garden isn't over.
     /// </summary>
     public bool CanUse(ShedTool tool) => !Board.IsFinished && (Shed.Has(tool) || UnlimitedTools);
 
@@ -179,7 +179,7 @@ public sealed class GameSession {
     /// </summary>
     public void StartOver(LevelGarden levelGarden) {
         GoToLevel(levelGarden);
-        Shed = ToolShed.Starting;
+        Shed = ToolShed.NewPlayer;
     }
 
     /// <summary>
