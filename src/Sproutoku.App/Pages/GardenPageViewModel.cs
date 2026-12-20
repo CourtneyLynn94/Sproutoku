@@ -498,39 +498,75 @@ public sealed partial class GardenPageViewModel : ObservableObject {
     private string ToolDescription(string name, ShedTool tool) =>
         _session is null ? name : $"{name}, {Session.Shed[tool]} left";
 
-    // "Hard garden grown, and flawless: no mistakes and no tools. One Seedling and one Worm join your shed."
-    private static string RewardText(ShedReward reward) {
-        string tier = reward.Tier switch {
-            GardenTier.Hard => "Hard garden grown",
-            GardenTier.SuperHard => "Super hard garden grown",
-            _ => "",
-        };
-        string why = (tier, reward.Flawless) switch {
-            ("", _) => "Flawless garden: no mistakes and no tools.",
-            (_, true) => $"{tier}, and flawless: no mistakes and no tools.",
-            _ => $"{tier}.",
-        };
+    // The end screen's cheer: a headline for how the garden was grown, then what joined the shed.
+    // Each headline has a few wordings, picked at random, so the cheer stays fresh.
+    private static string RewardText(ShedReward reward) => $"{RewardHeadline(reward)} {RewardForShed(reward)}";
 
+    private static string RewardHeadline(ShedReward reward) => PickOne((reward.Tier, reward.Flawless) switch {
+        (GardenTier.SuperHard, true) => [
+            "A flawless Super hard garden! Not one wilt, not one tool. The whole garden is cheering for you.",
+            "Super hard, and not a single wilt! That's master gardener work.",
+        ],
+        (GardenTier.SuperHard, false) => [
+            "You grew a Super hard garden! Every bed is in full bloom.",
+            "A Super hard garden, grown! The bees can't stop buzzing about you.",
+        ],
+        (GardenTier.Hard, true) => [
+            "A Hard garden, grown flawlessly! Not one wilt, not one tool.",
+            "Hard and flawless! That garden never stood a chance.",
+        ],
+        (GardenTier.Hard, false) => [
+            "You tamed a Hard garden! Look at it bloom.",
+            "A Hard garden, grown! Your green thumb is showing.",
+        ],
+        _ => [
+            "A flawless garden! Not one wilt, not one tool, all on your own.",
+            "Flawless! Every plant grew right where you put it.",
+        ],
+    });
+
+    private static string RewardForShed(ShedReward reward) {
         if (reward.Added.Count == 0) {
-            return $"{why} Your shed is full, so nothing was added.";
+            return "Your shed is full to the rafters, so nothing more fits. Use a tool or two to make room for the next reward.";
         }
 
-        var amounts = reward.Added
-            .GroupBy(tool => tool)
-            .OrderBy(group => group.Key)
-            .Select(group => Amount(group.Key, group.Count()))
-            .ToArray();
-        string added = string.Join(", ", amounts[..^1]) + (amounts.Length > 1 ? " and " : "") + amounts[^1];
-        string text = $"{why} {char.ToUpperInvariant(added[0])}{added[1..]} {(reward.Added.Count == 1 ? "joins" : "join")} your shed.";
-        return reward.Missed > 0 ? $"{text} The rest didn't fit: your shed is full." : text;
+        var kinds = reward.Added.Distinct().Order().ToArray();
+        string added = kinds is [var tool]
+            ? ToolArrives(tool, reward.Added.Count)
+            : $"{Capitalized(JoinWithAnd(kinds.Select(kind => Amount(kind, reward.Added.Count(earned => earned == kind)))))} are tucked into your shed.";
+        return reward.Missed > 0 ? $"{added} Your shed is bursting, so the rest stayed out in the garden." : added;
+    }
+
+    // "A Worm wriggles into your shed." "Two Seedlings sprout in your shed." "An extra Water fills your watering can."
+    private static string ToolArrives(ShedTool tool, int count) {
+        bool one = count == 1;
+        return tool switch {
+            ShedTool.Seedling => one ? "A Seedling sprouts in your shed." : $"{Capitalized(Amount(tool, count))} sprout in your shed.",
+            ShedTool.Worm => one ? "A Worm wriggles into your shed." : $"{Capitalized(Amount(tool, count))} wriggle into your shed.",
+            _ => one ? "An extra Water fills your watering can." : $"{Capitalized(NumberWord(count))} extra Water fill your watering can.",
+        };
     }
 
     // "one Worm", "two Seedlings", "two Water".
-    private static string Amount(ShedTool tool, int count) {
-        string number = count switch { 1 => "one", 2 => "two", _ => "three" };
-        string name = count > 1 && tool != ShedTool.Water ? $"{tool}s" : $"{tool}";
-        return $"{number} {name}";
+    private static string Amount(ShedTool tool, int count) =>
+        $"{NumberWord(count)} {(count > 1 && tool != ShedTool.Water ? $"{tool}s" : $"{tool}")}";
+
+    private static string NumberWord(int count) => count switch {
+        1 => "one",
+        2 => "two",
+        3 => "three",
+        _ => count.ToString(),
+    };
+
+    // "A", "A and B", "A, B and C".
+    private static string JoinWithAnd(IEnumerable<string> items) {
+        var list = items.ToArray();
+        return list.Length == 1 ? list[0] : $"{string.Join(", ", list[..^1])} and {list[^1]}";
     }
+
+    private static string Capitalized(string text) => char.ToUpperInvariant(text[0]) + text[1..];
+
+    private static string PickOne(string[] options) => options[Random.Shared.Next(options.Length)];
     #endregion
 
     #region Journal
