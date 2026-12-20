@@ -498,12 +498,38 @@ public sealed partial class GardenPageViewModel : ObservableObject {
     private string ToolDescription(string name, ShedTool tool) =>
         _session is null ? name : $"{name}, {Session.Shed[tool]} left";
 
-    // Flawless garden: no mistakes and no tools. One Worm joins your shed.
+    // "Hard garden grown, and flawless: no mistakes and no tools. One Seedling and one Worm join your shed."
     private static string RewardText(ShedReward reward) {
-        string added = reward.Added is [var tool]
-            ? $"One {tool} joins your shed."
-            : "Your shed is full, so nothing was added.";
-        return $"Flawless garden: no mistakes and no tools. {added}";
+        string tier = reward.Tier switch {
+            GardenTier.Hard => "Hard garden grown",
+            GardenTier.SuperHard => "Super hard garden grown",
+            _ => "",
+        };
+        string why = (tier, reward.Flawless) switch {
+            ("", _) => "Flawless garden: no mistakes and no tools.",
+            (_, true) => $"{tier}, and flawless: no mistakes and no tools.",
+            _ => $"{tier}.",
+        };
+
+        if (reward.Added.Count == 0) {
+            return $"{why} Your shed is full, so nothing was added.";
+        }
+
+        var amounts = reward.Added
+            .GroupBy(tool => tool)
+            .OrderBy(group => group.Key)
+            .Select(group => Amount(group.Key, group.Count()))
+            .ToArray();
+        string added = string.Join(", ", amounts[..^1]) + (amounts.Length > 1 ? " and " : "") + amounts[^1];
+        string text = $"{why} {char.ToUpperInvariant(added[0])}{added[1..]} {(reward.Added.Count == 1 ? "joins" : "join")} your shed.";
+        return reward.Missed > 0 ? $"{text} The rest didn't fit: your shed is full." : text;
+    }
+
+    // "one Worm", "two Seedlings", "two Water".
+    private static string Amount(ShedTool tool, int count) {
+        string number = count switch { 1 => "one", 2 => "two", _ => "three" };
+        string name = count > 1 && tool != ShedTool.Water ? $"{tool}s" : $"{tool}";
+        return $"{number} {name}";
     }
     #endregion
 
