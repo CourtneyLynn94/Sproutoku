@@ -178,11 +178,10 @@ public sealed partial class GardenPageViewModel : ObservableObject {
                 $"Mistakes: {board.Mistakes}\n" +
                 $"Beds: {board.Size}";
 
-            if (Session.Reward is { IsEarned: true } reward) {
-                stats += $"\n\n{RewardText(reward)}";
-            }
+            // Every grown garden gets a cheer; one that earned tools cheers for those.
+            string cheer = Session.Reward is { IsEarned: true } reward ? RewardText(reward) : GardenCheer(board);
 
-            await _dialogs.AlertAsync("Garden complete", stats, extra ? $"Back to Garden {Session.Level}" : "Next garden");
+            await _dialogs.AlertAsync("Garden complete", $"{cheer}\n\n{stats}", extra ? $"Back to Garden {Session.Level}" : "Next garden");
 
             if (extra) {
                 if (Session.TryAdvance()) {
@@ -498,30 +497,57 @@ public sealed partial class GardenPageViewModel : ObservableObject {
     private string ToolDescription(string name, ShedTool tool) =>
         _session is null ? name : $"{name}, {Session.Shed[tool]} left";
 
-    // The end screen's cheer: a headline for how the garden was grown, then what joined the shed.
-    // Each headline has a few wordings, picked at random, so the cheer stays fresh.
-    private static string RewardText(ShedReward reward) => $"{RewardHeadline(reward)} {RewardForShed(reward)}";
+    // The end screen's cheers. Each kind of garden has a few wordings, picked at random,
+    // and the last one shown is never picked again straight away, so the cheer stays fresh.
+    private string? _lastCheer;
 
-    private static string RewardHeadline(ShedReward reward) => PickOne((reward.Tier, reward.Flawless) switch {
+    // A grown garden that earned nothing still gets a cheer, a gentler one if it took a wilt or two.
+    private string GardenCheer(Board board) => PickOne(board.Mistakes > 0
+        ? [
+            "A wilt or two along the way, but every bed is blooming now!",
+            "Every gardener loses a sprout now and then. Look how this one turned out!",
+            "A few bumps in the soil, and still a garden in full bloom!",
+            "The wilts are already composting into next season. Lovely work!",
+        ]
+        : [
+            "Every bed has its plant. Your garden is growing beautifully!",
+            "All grown! The butterflies have already found it.",
+            "Another garden in bloom! Nicely done.",
+            "Look at that, every plant in its place!",
+            "The garden is complete, and the sun is smiling on it!",
+            "A garden well grown! The worms approve.",
+            "Every seed found its spot. Lovely work!",
+            "Bloom, bloom, bloom! What a garden.",
+        ]);
+
+    // A headline for how the garden was grown, then what joined the shed.
+    private string RewardText(ShedReward reward) => $"{RewardHeadline(reward)} {RewardForShed(reward)}";
+
+    private string RewardHeadline(ShedReward reward) => PickOne((reward.Tier, reward.Flawless) switch {
         (GardenTier.SuperHard, true) => [
             "A flawless Super hard garden! Not one wilt, not one tool. The whole garden is cheering for you.",
             "Super hard, and not a single wilt! That's master gardener work.",
+            "Flawless and Super hard! Even the old oak is impressed.",
         ],
         (GardenTier.SuperHard, false) => [
             "You grew a Super hard garden! Every bed is in full bloom.",
             "A Super hard garden, grown! The bees can't stop buzzing about you.",
+            "Super hard, and you saw it through! That's one tough garden, blooming.",
         ],
         (GardenTier.Hard, true) => [
             "A Hard garden, grown flawlessly! Not one wilt, not one tool.",
             "Hard and flawless! That garden never stood a chance.",
+            "Not a single wilt in a Hard garden! Your green thumb is glowing.",
         ],
         (GardenTier.Hard, false) => [
             "You tamed a Hard garden! Look at it bloom.",
             "A Hard garden, grown! Your green thumb is showing.",
+            "That Hard garden put up a fight, and you won!",
         ],
         _ => [
             "A flawless garden! Not one wilt, not one tool, all on your own.",
             "Flawless! Every plant grew right where you put it.",
+            "Not one wilt, not one tool! The garden grew just for you.",
         ],
     });
 
@@ -566,7 +592,16 @@ public sealed partial class GardenPageViewModel : ObservableObject {
 
     private static string Capitalized(string text) => char.ToUpperInvariant(text[0]) + text[1..];
 
-    private static string PickOne(string[] options) => options[Random.Shared.Next(options.Length)];
+    // A random option, never the cheer shown last time.
+    private string PickOne(string[] options) {
+        var fresh = options.Where(option => option != _lastCheer).ToArray();
+        if (fresh.Length == 0) {
+            fresh = options;
+        }
+
+        _lastCheer = fresh[Random.Shared.Next(fresh.Length)];
+        return _lastCheer;
+    }
     #endregion
 
     #region Journal
