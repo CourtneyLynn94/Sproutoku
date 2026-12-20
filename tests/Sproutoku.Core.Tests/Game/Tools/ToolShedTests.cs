@@ -49,6 +49,22 @@ public class ToolShedTests {
     }
 
     [Fact]
+    public void EachTool_HasTheNameThePlayerSees() {
+        Assert.Equal("Seedling", ShedTool.Seedling.Name());
+        Assert.Equal("Seedlings", ShedTool.Seedling.Name(2));
+        Assert.Equal("Worms", ShedTool.Worm.Name(3));
+        Assert.Equal("Watering Can", ShedTool.Water.Name());
+        Assert.Equal("Watering Cans", ShedTool.Water.Name(2));
+    }
+
+    [Fact]
+    public void TheShelf_ShowsShortLabels() {
+        Assert.Equal("Seedling", ShedTool.Seedling.ShelfLabel());
+        Assert.Equal("Worm", ShedTool.Worm.ShelfLabel());
+        Assert.Equal("Water", ShedTool.Water.ShelfLabel());
+    }
+
+    [Fact]
     public void AShed_IsValid_OnlyWithCountsFromNoneToTheMost() {
         Assert.True(ToolShed.IsValid(ToolShed.NewPlayer));
         Assert.True(ToolShed.IsValid(new ToolShed(0, 0, 0)));

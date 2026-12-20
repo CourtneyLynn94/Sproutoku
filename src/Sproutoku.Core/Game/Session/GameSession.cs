@@ -434,7 +434,7 @@ public sealed class GameSession {
     /// <summary>
     /// Whether the rake has anything to clear: a ✕ the player placed, on a garden that isn't over.
     /// </summary>
-    public bool CanRake => !Board.IsFinished && Board.CountOf(CellState.Marked) > 0;
+    public bool CanRake => RakeTool.CanRake(Board);
 
     /// <summary>
     /// The rake: clears every ✕ the player placed (see <see cref="Board.ClearMarks"/>), and closes an open Worm hint,

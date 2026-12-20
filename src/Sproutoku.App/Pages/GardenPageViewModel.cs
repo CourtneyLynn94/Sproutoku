@@ -434,13 +434,17 @@ public sealed partial class GardenPageViewModel : ObservableObject {
 
     #region Tool shelf
     // Each tool shows its name and count (∞ with the dev option); a tool works when there's one left and the garden isn't over.
-    public string SeedlingText => ToolText("Seedling", ShedTool.Seedling);
-    public string WormText => ToolText("Worm", ShedTool.Worm);
-    public string WaterText => ToolText("Water", ShedTool.Water);
+    public string SeedlingText => ToolText(ShedTool.Seedling);
+    public string WormText => ToolText(ShedTool.Worm);
+    public string WaterText => ToolText(ShedTool.Water);
 
-    public string SeedlingDescription => ToolDescription("Seedling", ShedTool.Seedling);
-    public string WormDescription => ToolDescription("Worm", ShedTool.Worm);
-    public string WaterDescription => ToolDescription("Water", ShedTool.Water);
+    public string SeedlingDescription => ToolDescription(ShedTool.Seedling);
+    public string WormDescription => ToolDescription(ShedTool.Worm);
+    public string WaterDescription => ToolDescription(ShedTool.Water);
+
+    // The Rake is unlimited, so it has no count.
+    public string RakeText => RakeTool.ShelfLabel;
+    public string RakeDescription => $"{RakeTool.Name}, unlimited";
 
     public bool CanUseSeedling => _session?.CanUse(ShedTool.Seedling) == true;
     public bool CanUseWater => _session?.CanUse(ShedTool.Water) == true;
@@ -480,7 +484,7 @@ public sealed partial class GardenPageViewModel : ObservableObject {
     // Clears every ✕ the player placed, after asking: there's no undo. Revealed cells stay.
     [RelayCommand(CanExecute = nameof(CanRake))]
     private async Task RakeAsync() {
-        string message = "Every ✕ you placed is cleared. Cells the watering can and the Worm revealed stay, and so do your plants.";
+        string message = $"Every ✕ you placed is cleared. Cells the {WateringCanTool.Name} and the {WormHelperTool.Name} revealed stay, and so do your plants.";
         if (IsHintOpen) {
             message += " The worm's note closes too.";
         }
@@ -491,11 +495,12 @@ public sealed partial class GardenPageViewModel : ObservableObject {
         ShowResult(Session.Rake());
     }
 
-    private string ToolText(string name, ShedTool tool) =>
-        _session is null ? name : $"{name}\n{(Session.UnlimitedTools ? "∞" : Session.Shed[tool].ToString())}";
+    // The button shows the short shelf label; the screen reader says the tool's full name.
+    private string ToolText(ShedTool tool) =>
+        _session is null ? tool.ShelfLabel() : $"{tool.ShelfLabel()}\n{(Session.UnlimitedTools ? "∞" : Session.Shed[tool].ToString())}";
 
-    private string ToolDescription(string name, ShedTool tool) =>
-        _session is null ? name : $"{name}, {Session.Shed[tool]} left";
+    private string ToolDescription(ShedTool tool) =>
+        _session is null ? tool.Name() : $"{tool.Name()}, {Session.Shed[tool]} left";
 
     // The end screen's cheers. Each kind of garden has a few wordings, picked at random,
     // and the last one shown is never picked again straight away, so the cheer stays fresh.
@@ -563,19 +568,19 @@ public sealed partial class GardenPageViewModel : ObservableObject {
         return reward.Missed > 0 ? $"{added} Your shed is bursting, so the rest stayed out in the garden." : added;
     }
 
-    // "A Worm wriggles into your shed." "Two Seedlings sprout in your shed." "An extra Water fills your watering can."
+    // "A Worm wriggles into your shed." "Two Seedlings sprout in your shed." "A shiny new Watering Can is left in your shed."
     private static string ToolArrives(ShedTool tool, int count) {
         bool one = count == 1;
+        string amount = Capitalized(Amount(tool, count));
         return tool switch {
-            ShedTool.Seedling => one ? "A Seedling sprouts in your shed." : $"{Capitalized(Amount(tool, count))} sprout in your shed.",
-            ShedTool.Worm => one ? "A Worm wriggles into your shed." : $"{Capitalized(Amount(tool, count))} wriggle into your shed.",
-            _ => one ? "An extra Water fills your watering can." : $"{Capitalized(NumberWord(count))} extra Water fill your watering can.",
+            ShedTool.Seedling => one ? $"A {tool.Name()} sprouts in your shed." : $"{amount} sprout in your shed.",
+            ShedTool.Worm => one ? $"A {tool.Name()} wriggles into your shed." : $"{amount} wriggle into your shed.",
+            _ => one ? $"A shiny new {tool.Name()} is left in your shed." : $"{Capitalized(NumberWord(count))} shiny new {tool.Name(count)} are left in your shed.",
         };
     }
 
-    // "one Worm", "two Seedlings", "two Water".
-    private static string Amount(ShedTool tool, int count) =>
-        $"{NumberWord(count)} {(count > 1 && tool != ShedTool.Water ? $"{tool}s" : $"{tool}")}";
+    // "one Worm", "two Seedlings", "one Watering Can".
+    private static string Amount(ShedTool tool, int count) => $"{NumberWord(count)} {tool.Name(count)}";
 
     private static string NumberWord(int count) => count switch {
         1 => "one",

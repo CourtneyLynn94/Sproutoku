@@ -8,6 +8,17 @@ namespace Sproutoku.Core.Game.Tools;
 /// </summary>
 public static class SeedlingTool {
     /// <summary>
+    /// What the player calls it in messages.
+    /// </summary>
+    public const string Name = "Seedling";
+    public const string PluralName = "Seedlings";
+
+    /// <summary>
+    /// Its label on the tool shelf, short enough for a small button.
+    /// </summary>
+    public const string ShelfLabel = Name;
+
+    /// <summary>
     /// The cell a seedling would grow, or null if every bed already has its plant.
     /// </summary>
     public static Cell? CellFor(Board board, Random random) {

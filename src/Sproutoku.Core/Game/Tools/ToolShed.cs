@@ -21,6 +21,32 @@ public enum ShedTool {
 }
 
 /// <summary>
+/// Each shed tool's names as the player sees them, kept on the tool's own class.
+/// </summary>
+public static class ShedToolNames {
+    /// <summary>
+    /// Its label on the tool shelf: "Water" for the watering can.
+    /// </summary>
+    public static string ShelfLabel(this ShedTool tool) => tool switch {
+        ShedTool.Seedling => SeedlingTool.ShelfLabel,
+        ShedTool.Worm => WormHelperTool.ShelfLabel,
+        _ => WateringCanTool.ShelfLabel,
+    };
+
+    /// <summary>
+    /// What messages call it: "Watering Can", or "Watering Cans" for more than one.
+    /// </summary>
+    public static string Name(this ShedTool tool, int count = 1) => (tool, count == 1) switch {
+        (ShedTool.Seedling, true) => SeedlingTool.Name,
+        (ShedTool.Seedling, false) => SeedlingTool.PluralName,
+        (ShedTool.Worm, true) => WormHelperTool.Name,
+        (ShedTool.Worm, false) => WormHelperTool.PluralName,
+        (_, true) => WateringCanTool.Name,
+        _ => WateringCanTool.PluralName,
+    };
+}
+
+/// <summary>
 /// The tool shed: how many of each tool the player has. It's the one true count, carried through every garden:
 /// a new garden and Try again don't refill it, only rewards do.
 /// </summary>

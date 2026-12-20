@@ -11,6 +11,17 @@ namespace Sproutoku.Core.Game.Tools;
 /// </summary>
 public static class WateringCanTool {
     /// <summary>
+    /// What the player calls it in messages.
+    /// </summary>
+    public const string Name = "Watering Can";
+    public const string PluralName = "Watering Cans";
+
+    /// <summary>
+    /// Its label on the tool shelf, short enough for a small button.
+    /// </summary>
+    public const string ShelfLabel = "Water";
+
+    /// <summary>
     /// The most cells one watering reveals.
     /// </summary>
     public const int MaxCells = 3;
