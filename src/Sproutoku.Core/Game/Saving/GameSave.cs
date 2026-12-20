@@ -11,6 +11,11 @@ namespace Sproutoku.Core.Game.Saving;
 /// </summary>
 public sealed record ResumePoint(LevelGarden Garden, Board Board) {
     public ToolShed Shed { get; init; } = ToolShed.NewPlayer;
+
+    /// <summary>
+    /// True if a tool from the shed was used on this board, so it can't be flawless.
+    /// </summary>
+    public bool UsedShedTool { get; init; }
 }
 
 /// <summary>
@@ -23,7 +28,8 @@ public sealed record GameSave(int Version,
                               int SunsLeft,
                               string Cells,
                               string? GardenFingerprint = null,
-                              ToolShed? Shed = null) {
+                              ToolShed? Shed = null,
+                              bool UsedShedTool = false) {
     /// <summary>
     /// Bump this when the save format changes.
     /// 3: the save holds its garden's fingerprint, so a board only restores onto the garden it was played on.
@@ -32,9 +38,9 @@ public sealed record GameSave(int Version,
     /// </summary>
     public const int CurrentVersion = 4;
 
-    public static GameSave From(int level, Board board, ToolShed? shed = null) {
+    public static GameSave From(int level, Board board, ToolShed? shed = null, bool usedShedTool = false) {
         ArgumentNullException.ThrowIfNull(board);
-        return new GameSave(CurrentVersion, level, board.StartingSuns, board.SunsLeft, board.CellsToText(), GardenLikeness.Fingerprint(board.Puzzle), shed);
+        return new GameSave(CurrentVersion, level, board.StartingSuns, board.SunsLeft, board.CellsToText(), GardenLikeness.Fingerprint(board.Puzzle), shed, usedShedTool);
     }
 
     public string ToJson() => JsonSerializer.Serialize(this);
@@ -94,6 +100,6 @@ public sealed record GameSave(int Version,
             return new ResumePoint(next, next.Start()) { Shed = shed };
         }
 
-        return new ResumePoint(garden, board) { Shed = shed };
+        return new ResumePoint(garden, board) { Shed = shed, UsedShedTool = save.UsedShedTool };
     }
 }

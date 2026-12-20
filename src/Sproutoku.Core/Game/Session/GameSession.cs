@@ -4,6 +4,7 @@ using Sproutoku.Core.Game.Levels;
 using Sproutoku.Core.Game.Tools;
 using Sproutoku.Core.Game.Saving;
 using Sproutoku.Core.Gardens.Puzzles;
+using Sproutoku.Core.Gardens.Solving;
 
 namespace Sproutoku.Core.Game.Session;
 
@@ -24,10 +25,18 @@ public sealed class GameSession {
     // The level's board, set aside while an extra garden is played. Null when playing the level itself.
     private Board? _levelBoard;
 
-    private GameSession(LevelGarden levelGarden, Board board, ToolShed shed, DoubleTapDetector doubleTap) {
+    // True once a tool from the shed has been used on this board, Unlimited tools included, so it can't be flawless.
+    // A new garden and Try again start a fresh board, so they clear it.
+    private bool _usedShedTool;
+
+    // The level board's flag, set aside with it while an extra garden is played.
+    private bool _levelUsedShedTool;
+
+    private GameSession(LevelGarden levelGarden, Board board, ToolShed shed, bool usedShedTool, DoubleTapDetector doubleTap) {
         LevelGarden = levelGarden;
         Board = board;
         Shed = shed;
+        _usedShedTool = usedShedTool;
         _doubleTap = doubleTap;
     }
 
@@ -97,13 +106,20 @@ public sealed class GameSession {
     /// </summary>
     public static GameSession Resume(GameSave? save, DoubleTapDetector? doubleTap = null) {
         var point = GameSave.Resume(save);
-        return new GameSession(point.Garden, point.Board, point.Shed, doubleTap ?? new DoubleTapDetector());
+        return new GameSession(point.Garden, point.Board, point.Shed, point.UsedShedTool, doubleTap ?? new DoubleTapDetector());
     }
 
     /// <summary>
     /// What to store so this game can be resumed later: the level's board and the shed. An extra garden's board is never saved.
     /// </summary>
-    public GameSave ToSave() => GameSave.From(Level, _levelBoard ?? Board, Shed);
+    public GameSave ToSave() => _levelBoard is { } levelBoard
+        ? GameSave.From(Level, levelBoard, Shed, _levelUsedShedTool)
+        : GameSave.From(Level, Board, Shed, _usedShedTool);
+
+    /// <summary>
+    /// What finishing this garden earned for the shed. Null until the garden is solved; a new garden clears it.
+    /// </summary>
+    public ShedReward? Reward { get; private set; }
 
     /// <summary>
     /// Moves on once this garden is solved: back to the level after an extra garden, otherwise to the next level.
@@ -117,6 +133,7 @@ public sealed class GameSession {
         if (_levelBoard is { } levelBoard) {
             _levelBoard = null;
             SetGarden(LevelGarden, levelBoard);
+            _usedShedTool = _levelUsedShedTool;
             return true;
         }
 
@@ -189,7 +206,11 @@ public sealed class GameSession {
     public void PlayExtraGarden(Puzzle puzzle) {
         ArgumentNullException.ThrowIfNull(puzzle);
 
-        _levelBoard ??= Board;
+        if (_levelBoard is null) {
+            _levelBoard = Board;
+            _levelUsedShedTool = _usedShedTool;
+        }
+
         SetGarden(LevelGarden, Board.Start(puzzle));
     }
 
@@ -200,6 +221,8 @@ public sealed class GameSession {
     private void SetGarden(LevelGarden levelGarden, Board board) {
         LevelGarden = levelGarden;
         Board = board;
+        Reward = null;
+        _usedShedTool = false;
         CloseHint();
         _doubleTap.Reset();
         _boardBeforeTap = null;
@@ -224,12 +247,7 @@ public sealed class GameSession {
             _boardBeforeTap = null;
             UpdateHint();
 
-            var outcome = result.Outcome switch {
-                PlantOutcome.Grew => TapOutcome.Grew,
-                PlantOutcome.Wilted => TapOutcome.Wilted,
-                _ => TapOutcome.Ignored,
-            };
-            return new TapResult(outcome, Board.IsFinished);
+            return Planted(ToTapOutcome(result.Outcome));
         }
 
         var before = Board;
@@ -339,8 +357,7 @@ public sealed class GameSession {
         }
 
         Board = board;
-        var outcome = hint.Plants.Count > 0 ? TapOutcome.Grew : TapOutcome.Revealed;
-        return new TapResult(outcome, Board.IsFinished);
+        return Planted(hint.Plants.Count > 0 ? TapOutcome.Grew : TapOutcome.Revealed);
     }
 
     /// <summary>
@@ -388,7 +405,7 @@ public sealed class GameSession {
         Spend(ShedTool.Seedling);
         Board = Board.TryPlant(cell).Board;
         UpdateHint();
-        return new TapResult(TapOutcome.Grew, Board.IsFinished);
+        return Planted(TapOutcome.Grew);
     }
 
     /// <summary>
@@ -466,7 +483,7 @@ public sealed class GameSession {
         var result = Board.TryPlant(cell);
         Board = result.Board;
         UpdateHint();
-        return new TapResult(ToTapOutcome(result.Outcome), Board.IsFinished);
+        return Planted(ToTapOutcome(result.Outcome));
     }
 
     private static TapOutcome ToTapOutcome(PlantOutcome outcome) => outcome switch {
@@ -475,8 +492,40 @@ public sealed class GameSession {
         _ => TapOutcome.Ignored,
     };
 
-    // Spends one of a tool, unless the developer option makes them unlimited.
+    // Every way a plant can grow ends here: if it finished the garden, the reward is given before anyone sees the end screen.
+    private TapResult Planted(TapOutcome outcome) {
+        RewardIfSolved();
+        return new TapResult(outcome, Board.IsFinished);
+    }
+
+    // Gives what a garden earns, once, the moment it's solved.
+    // A flawless garden (no mistakes, no tool from the shed) that's Medium or harder earns one tool. Extra gardens have no grade, so they don't count.
+    private void RewardIfSolved() {
+        if (!Board.IsSolved || Reward is not null) return;
+
+        bool flawless = !IsExtraGarden && !_usedShedTool && Board.Mistakes == 0 && LevelGarden.Garden.Grade >= DifficultyGrade.Medium;
+        Reward = flawless ? AddToShed(count: 1) with { Flawless = true } : ShedReward.None;
+    }
+
+    // Adds tools to the shed one at a time, each to the tool the player has fewest of. Ones that don't fit are counted as missed.
+    private ShedReward AddToShed(int count) {
+        var added = new List<ShedTool>();
+        int missed = 0;
+        for (int i = 0; i < count; i++) {
+            if (Shed.NextReward is { } tool) {
+                Shed = Shed.Add(tool);
+                added.Add(tool);
+            } else {
+                missed++;
+            }
+        }
+
+        return new ShedReward(Flawless: false, added, missed);
+    }
+
+    // Spends one of a tool, unless the developer option makes them unlimited. Either way the board is no longer flawless.
     private void Spend(ShedTool tool) {
+        _usedShedTool = true;
         if (!UnlimitedTools) {
             Shed = Shed.Spend(tool);
         }

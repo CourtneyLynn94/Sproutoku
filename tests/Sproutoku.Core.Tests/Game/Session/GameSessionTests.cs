@@ -1,4 +1,6 @@
 using Sproutoku.Core.Game.Levels;
+using Sproutoku.Core.Game.Saving;
+using Sproutoku.Core.Gardens.Solving;
 
 namespace Sproutoku.Core.Tests.Game.Session;
 
@@ -600,6 +602,132 @@ public class GameSessionTests {
     // A game whose level has only one Worm left, as if one had been used.
     private static GameSession GameWithOneWormLeft() =>
         GameSession.Resume(NewGame().ToSave() with { Shed = new ToolShed(0, 1, 0) });
+
+    // A game on a level's fresh garden with a given shed. Level 7 is the intro's first Medium garden, level 3 its first Easy one.
+    private static GameSession GameAt(int level, ToolShed shed) =>
+        GameSession.Resume(GameSave.From(level, GardenLevels.ForLevel(level).Start(), shed));
+
+    #region Rewards
+    [Fact]
+    public void AFlawlessMediumGarden_AddsOneTool_ToTheToolWithFewest() {
+        var session = GameAt(7, new ToolShed(3, 1, 3));
+        Assert.Equal(DifficultyGrade.Medium, session.LevelGarden.Garden.Grade);
+
+        Solve(session);
+
+        Assert.NotNull(session.Reward);
+        Assert.True(session.Reward.Flawless);
+        Assert.Equal([ShedTool.Worm], session.Reward.Added);
+        Assert.Equal(new ToolShed(3, 2, 3), session.Shed);
+        Assert.Equal(new ToolShed(3, 2, 3), session.ToSave().Shed); // Saved straight away.
+    }
+
+    [Fact]
+    public void AFlawlessGarden_WithAFullShed_AddsNothing_ButStillCounts() {
+        var full = new ToolShed(ToolShed.Max, ToolShed.Max, ToolShed.Max);
+        var session = GameAt(7, full);
+
+        Solve(session);
+
+        Assert.NotNull(session.Reward);
+        Assert.True(session.Reward.IsEarned);
+        Assert.Empty(session.Reward.Added);
+        Assert.Equal(1, session.Reward.Missed);
+        Assert.Equal(full, session.Shed);
+    }
+
+    [Fact]
+    public void AGardenWithAMistake_EarnsNothing() {
+        var session = GameAt(7, ToolShed.NewPlayer);
+        session.Plant(WrongCells(session.Board.Puzzle).First());
+
+        Solve(session);
+
+        Assert.Equal(ShedReward.None, session.Reward);
+        Assert.Equal(ToolShed.NewPlayer, session.Shed);
+    }
+
+    [Fact]
+    public void AGardenWhereAToolWasUsed_EarnsNothing_EvenAfterReopening() {
+        var session = GameAt(7, ToolShed.NewPlayer);
+        session.UseWater();
+
+        var reopened = GameSession.Resume(session.ToSave());
+        Solve(reopened);
+
+        Assert.Equal(ShedReward.None, reopened.Reward);
+        Assert.Equal(new ToolShed(3, 3, 2), reopened.Shed);
+    }
+
+    [Fact]
+    public void UnlimitedTools_StillCountAsUsed() {
+        var session = GameAt(7, ToolShed.NewPlayer);
+        session.UnlimitedTools = true;
+        Assert.NotNull(session.UseWorm());
+        session.ApplyHint();
+
+        Solve(session);
+
+        Assert.Equal(ShedReward.None, session.Reward);
+    }
+
+    [Fact]
+    public void AnEasyGarden_EarnsNothing_EvenFlawless() {
+        var session = GameAt(3, ToolShed.NewPlayer);
+        Assert.Equal(DifficultyGrade.Easy, session.LevelGarden.Garden.Grade);
+
+        Solve(session);
+
+        Assert.Equal(ShedReward.None, session.Reward);
+    }
+
+    [Fact]
+    public void AnExtraGarden_EarnsNothing() {
+        var session = GameAt(7, ToolShed.NewPlayer);
+        session.PlayExtraGarden(ExtraGarden());
+
+        Solve(session);
+
+        Assert.Equal(ShedReward.None, session.Reward);
+        Assert.Equal(ToolShed.NewPlayer, session.Shed);
+    }
+
+    [Fact]
+    public void ALevelsUsedTool_WaitsWithItsBoard_DuringAnExtraGarden() {
+        var session = GameAt(7, ToolShed.NewPlayer);
+        session.UseWater();
+        session.PlayExtraGarden(ExtraGarden());
+        Assert.True(session.ToSave().UsedShedTool); // The level's save keeps its own flag.
+
+        Solve(session);
+        session.TryAdvance();
+        Solve(session);
+
+        Assert.Equal(ShedReward.None, session.Reward);
+    }
+
+    [Fact]
+    public void TryAgain_StartsAFreshBoard_ThatCanBeFlawless() {
+        var session = GameAt(7, ToolShed.NewPlayer);
+        Lose(session);
+        session.TryRestart();
+
+        Solve(session);
+
+        Assert.NotNull(session.Reward);
+        Assert.True(session.Reward.Flawless);
+    }
+
+    [Fact]
+    public void ANewGarden_ClearsTheLastReward() {
+        var session = GameAt(7, ToolShed.NewPlayer);
+        Solve(session);
+
+        session.TryAdvance();
+
+        Assert.Null(session.Reward);
+    }
+    #endregion
 
     [Fact]
     public void ANewGame_HasTheStartingTools() {
